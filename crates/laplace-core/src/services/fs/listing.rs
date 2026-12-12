@@ -74,12 +74,22 @@ pub fn breadcrumbs(dir: &Path) -> Vec<Crumb> {
             name: p
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_else(|| p.to_string_lossy().into_owned()),
+                .unwrap_or_else(|| root_crumb_name(p)),
             dir: PathRef::from_path(p),
         })
         .collect();
     crumbs.reverse();
     crumbs
+}
+
+fn root_crumb_name(p: &Path) -> String {
+    let s = p.to_string_lossy();
+    // Show Windows drive roots as `C:` instead of `C:\`, while keeping `/` on Unix.
+    if s.len() >= 2 && s.as_bytes()[1] == b':' {
+        s.trim_end_matches(['\\', '/']).to_owned()
+    } else {
+        s.into_owned()
+    }
 }
 
 /// Lists `dir` on a blocking thread.
@@ -164,12 +174,23 @@ pub fn compare_names(a: &str, b: &str) -> Ordering {
 mod tests {
     use super::*;
 
+    #[cfg(unix)]
     #[test]
     fn breadcrumbs_go_from_root_to_dir() {
         let c = breadcrumbs(Path::new("/home/user/ダウンロード"));
         let names: Vec<_> = c.iter().map(|c| c.name.as_str()).collect();
         assert_eq!(names, ["/", "home", "user", "ダウンロード"]);
         assert_eq!(c[2].dir.path, "/home/user");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn breadcrumbs_go_from_drive_root_to_dir() {
+        let c = breadcrumbs(Path::new(r"C:\Users\user\ダウンロード"));
+        let names: Vec<_> = c.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(names, ["C:", "Users", "user", "ダウンロード"]);
+        assert_eq!(c[0].dir.path, r"C:\");
+        assert_eq!(c[2].dir.path, r"C:\Users\user");
     }
 
     #[test]

@@ -3,13 +3,13 @@
 
   # Laplace
 
-  **A fast, flexible, and extensible file explorer for Linux and macOS**
+  **A fast, flexible, and extensible file explorer for Linux, macOS, and Windows**
 
   Built with Rust 🦀 and Tauri v2
 
   [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
   [![Rust](https://img.shields.io/badge/rust-stable-orange.svg)](https://www.rust-lang.org)
-  [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-lightgrey.svg)](#supported-platforms)
+  [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey.svg)](#supported-platforms)
   [![Tauri](https://img.shields.io/badge/Tauri-v2-24c8db.svg)](https://v2.tauri.app)
 
   <img src="assets/doc/screen-shot.jpeg" alt="Laplace Screenshot" width="800">
@@ -26,6 +26,7 @@
 | --- | --- | --- |
 | Linux (Wayland / X11) | Supported | Uses the system WebKitGTK 4.1 |
 | macOS | Supported | Overlay title bar with traffic lights |
+| Windows (10 / 11) | Supported | Uses WebView2 (NSIS `.exe` and `.msi` installers) |
 
 ## Installation
 
@@ -46,9 +47,9 @@ cargo tauri build -b pacman
 (cd target/release/bundle/pacman && makepkg -si)
 ```
 
-### Debian / Ubuntu / Fedora / macOS
+### Windows / macOS / Debian / Ubuntu / Fedora
 
-Download the installer for your platform (`.deb`, `.rpm`, `.AppImage`, or `.dmg`) from [GitHub Releases](https://github.com/IrorI-D-Hexate/laplace/releases), or build it from source with `cargo tauri build` (see [Build and run](#build-and-run)).
+Download the installer for your platform (`.exe` / `.msi` on Windows, `.dmg` on macOS, or `.deb` / `.rpm` / `.AppImage` on Linux) from [GitHub Releases](https://github.com/IrorI-D-Hexate/laplace/releases), or build it from source with `cargo tauri build` (see [Build and run](#build-and-run)).
 
 ### Set as default file manager (Linux, optional)
 
@@ -71,7 +72,7 @@ xdg-mime default laplace.desktop inode/directory
 
 ### Keyboard shortcuts
 
-| Action | Linux | macOS |
+| Action | Linux / Windows | macOS |
 | --- | --- | --- |
 | Back / Forward | `Alt+Left` / `Alt+Right` | `⌘[` / `⌘]` |
 | Parent folder | `Alt+Up`, `Backspace` | `⌘↑` |
@@ -102,6 +103,7 @@ ui/                    Frontend (package `laplace-ui`: React + TypeScript + Vite
   - Arch / CachyOS: `./scripts/setup-cachyos.sh` (installs the packages; check with `./scripts/check-env.sh`)
   - Debian / Ubuntu: `sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf`
 - macOS: Xcode Command Line Tools (`xcode-select --install`)
+- Windows: Microsoft C++ Build Tools (Desktop development with C++) and WebView2 (preinstalled on Windows 10/11)
 
 ### Build and run
 
@@ -110,7 +112,7 @@ Run these from the repository root (or from `src-tauri/`):
 ```bash
 pnpm --dir ui install    # frontend dependencies
 cargo tauri dev          # run with hot reload
-cargo tauri build        # release bundles: .deb / .rpm / .AppImage on Linux, .app / .dmg on macOS
+cargo tauri build        # release bundles: .deb/.rpm/.AppImage (Linux), .app/.dmg (macOS), .exe/.msi (Windows)
 ```
 
 To open a specific folder: `laplace /path/to/folder`.

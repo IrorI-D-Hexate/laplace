@@ -113,7 +113,54 @@ fn volume_places() -> Vec<Place> {
     out
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+#[cfg(target_os = "windows")]
+fn volume_places() -> Vec<Place> {
+    const DRIVE_UNKNOWN: u32 = 0;
+    const DRIVE_NO_ROOT_DIR: u32 = 1;
+    const DRIVE_REMOTE: u32 = 4;
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetLogicalDrives() -> u32;
+        fn GetDriveTypeW(lp_root_path_name: *const u16) -> u32;
+    }
+
+    let system_drive = std::env::var("SystemDrive")
+        .ok()
+        .and_then(|s| s.chars().next())
+        .map(|c| c.to_ascii_uppercase());
+
+    let mask = unsafe { GetLogicalDrives() };
+    let mut out = Vec::new();
+    for (bit, raw_letter) in (b'A'..=b'Z').enumerate() {
+        if (mask & (1u32 << bit)) == 0 {
+            continue;
+        }
+        let letter = char::from(raw_letter);
+        let root_str = format!("{letter}:\\");
+        let wide: [u16; 4] = [u16::from(raw_letter), u16::from(b':'), u16::from(b'\\'), 0];
+        let dtype = unsafe { GetDriveTypeW(wide.as_ptr()) };
+        if matches!(dtype, DRIVE_UNKNOWN | DRIVE_NO_ROOT_DIR) {
+            continue;
+        }
+        let kind = if dtype == DRIVE_REMOTE {
+            PlaceKind::Network
+        } else if system_drive == Some(letter) {
+            PlaceKind::Root
+        } else {
+            PlaceKind::Volume
+        };
+        let label = if dtype == DRIVE_REMOTE {
+            format!("Network Drive ({letter}:)")
+        } else {
+            format!("Local Disk ({letter}:)")
+        };
+        out.push(place(kind, Path::new(&root_str), Some(&label)));
+    }
+    out
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
 fn volume_places() -> Vec<Place> {
     Vec::new()
 }

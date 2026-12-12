@@ -1,6 +1,6 @@
 [package]
 name = "laplace"
-description = "Laplace — a modern file explorer for Linux and macOS"
+description = "Laplace — a modern file explorer for Linux, macOS, and Windows"
 version.workspace = true
 edition.workspace = true
 license-file.workspace = true

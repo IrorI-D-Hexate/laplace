@@ -19,7 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         # ubuntu-22.04: oldest supported glibc, matches the release build.
-        os: [ubuntu-22.04, macos-latest]
+        os: [ubuntu-22.04, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

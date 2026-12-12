@@ -34,7 +34,7 @@ const PLACE_ICONS: Record<PlaceKind, LucideIcon> = {
   network: Network,
 };
 
-const baseName = (p: PathRef) => p.path.replace(/\/+$/, "").split("/").pop() || p.path;
+const baseName = (p: PathRef) => p.path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || p.path;
 
 export function Sidebar() {
   const s = useExplorerStore();

@@ -46,14 +46,16 @@
       "rpm",
       "appimage",
       "app",
-      "dmg"
+      "dmg",
+      "nsis",
+      "msi"
     ],
     "category": "Utility",
     "copyright": "Copyright (c) 2025 shuya goto, 2026 IrorI-D-Hexate",
     "license": "MIT",
     "licenseFile": "../LICENSE",
     "shortDescription": "A modern file explorer",
-    "longDescription": "Laplace is a fast, modern file explorer for Linux and macOS built with Rust and Tauri.",
+    "longDescription": "Laplace is a fast, modern file explorer for Linux, macOS, and Windows built with Rust and Tauri.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

@@ -28,8 +28,10 @@ export function formatDate(ms: number | null, now = Date.now()): string {
 /** Shortens a path for the status bar, keeping the first and last segments. */
 export function truncatePath(path: string, maxLen = 40): string {
   if (path.length <= maxLen) return path;
-  const parts = path.split("/").filter(Boolean);
+  const sep = path.includes("\\") ? "\\" : "/";
+  const parts = path.split(/[\\/]/).filter(Boolean);
   if (parts.length <= 1) return `…${path.slice(-maxLen)}`;
-  const head = path.startsWith("/") ? `/${parts[0]}` : parts[0];
-  return `${head}/…/${parts[parts.length - 1]}`;
+  const prefix = path.startsWith("\\\\") ? "\\\\" : path.startsWith("/") ? "/" : "";
+  const head = `${prefix}${parts[0]}`;
+  return `${head}${sep}…${sep}${parts[parts.length - 1]}`;
 }

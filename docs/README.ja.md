@@ -1,6 +1,6 @@
 # Laplace
 
-Rust と Tauri v2 で作る、Linux と macOS 向けの**高速で柔軟性があり、拡張可能なファイルエクスプローラー**です。シームレスで高性能なインターフェースを通じて、日常的な使いやすさとパワーユーザー向けの機能性を両立することを目指しています。
+Rust と Tauri v2 で作る、Linux・macOS・Windows 向けの**高速で柔軟性があり、拡張可能なファイルエクスプローラー**です。シームレスで高性能なインターフェースを通じて、日常的な使いやすさとパワーユーザー向けの機能性を両立することを目指しています。
 
 ## 対応プラットフォーム
 
@@ -8,6 +8,7 @@ Rust と Tauri v2 で作る、Linux と macOS 向けの**高速で柔軟性が�
 | --- | --- | --- |
 | Linux（Wayland / X11） | 対応 | システムの WebKitGTK 4.1 を使用 |
 | macOS | 対応 | 信号機ボタン付きの Overlay タイトルバー |
+| Windows（10 / 11） | 対応 | WebView2 を使用（NSIS `.exe` / `.msi` インストーラー） |
 
 ## インストール
 
@@ -28,9 +29,9 @@ cargo tauri build -b pacman
 (cd target/release/bundle/pacman && makepkg -si)
 ```
 
-### Debian / Ubuntu / Fedora / macOS
+### Windows / macOS / Debian / Ubuntu / Fedora
 
-[GitHub Releases](https://github.com/IrorI-D-Hexate/laplace/releases) から各環境向けのインストーラー（`.deb` / `.rpm` / `.AppImage` / `.dmg`）を取得するか、`cargo tauri build` でソースから生成します（[ビルドと実行](#ビルドと実行)を参照）。
+[GitHub Releases](https://github.com/IrorI-D-Hexate/laplace/releases) から各環境向けのインストーラー（Windows は `.exe` / `.msi`、macOS は `.dmg`、Linux は `.deb` / `.rpm` / `.AppImage`）を取得するか、`cargo tauri build` でソースから生成します（[ビルドと実行](#ビルドと実行)を参照）。
 
 ### 既定のファイルマネージャーに設定する（Linux・任意）
 
@@ -53,7 +54,7 @@ xdg-mime default laplace.desktop inode/directory
 
 ### キーボードショートカット
 
-| 操作 | Linux | macOS |
+| 操作 | Linux / Windows | macOS |
 | --- | --- | --- |
 | 戻る / 進む | `Alt+←` / `Alt+→` | `⌘[` / `⌘]` |
 | 親フォルダへ | `Alt+↑`、`Backspace` | `⌘↑` |
@@ -84,6 +85,7 @@ ui/                    フロントエンド（パッケージ名 `laplace-ui`�
   * Arch / CachyOS：`./scripts/setup-cachyos.sh`（パッケージを導入。`./scripts/check-env.sh` で確認）
   * Debian / Ubuntu：`sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf`
 * macOS：Xcode Command Line Tools（`xcode-select --install`）
+* Windows：Microsoft C++ Build Tools（C++ によるデスクトップ開発）および WebView2（Windows 10/11 に標準搭載）
 
 ### ビルドと実行
 
@@ -92,7 +94,7 @@ ui/                    フロントエンド（パッケージ名 `laplace-ui`�
 ```bash
 pnpm --dir ui install    # フロントエンドの依存を導入
 cargo tauri dev          # ホットリロード付きで起動
-cargo tauri build        # リリース用パッケージ（Linux は .deb / .rpm / .AppImage、macOS は .app / .dmg）
+cargo tauri build        # リリース用パッケージ（Linux: .deb/.rpm/.AppImage、macOS: .app/.dmg、Windows: .exe/.msi）
 ```
 
 特定のフォルダを開いて起動する場合：`laplace /path/to/folder`

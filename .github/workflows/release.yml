@@ -25,6 +25,9 @@ jobs:
           - name: macos-universal
             os: macos-latest
             args: "--target universal-apple-darwin"
+          - name: windows-x86_64
+            os: windows-latest
+            args: ""
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

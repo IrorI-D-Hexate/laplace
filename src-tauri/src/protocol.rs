@@ -88,7 +88,25 @@ fn bytes_to_path(bytes: Vec<u8>) -> Option<PathBuf> {
     Some(PathBuf::from(OsString::from_vec(bytes)))
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+fn bytes_to_path(bytes: Vec<u8>) -> Option<PathBuf> {
+    let bytes = match String::from_utf8(bytes) {
+        Ok(s) => return Some(PathBuf::from(s)),
+        Err(e) => e.into_bytes(),
+    };
+    use std::ffi::OsString;
+    use std::os::windows::ffi::OsStringExt;
+    if !bytes.len().is_multiple_of(2) {
+        return None;
+    }
+    let wide: Vec<u16> = bytes
+        .chunks_exact(2)
+        .map(|c| u16::from_le_bytes([c[0], c[1]]))
+        .collect();
+    Some(PathBuf::from(OsString::from_wide(&wide)))
+}
+
+#[cfg(not(any(unix, windows)))]
 fn bytes_to_path(bytes: Vec<u8>) -> Option<PathBuf> {
     String::from_utf8(bytes).ok().map(PathBuf::from)
 }

@@ -12,6 +12,7 @@ import {
   type TrashEntry,
 } from "../lib/ipc";
 import { load, loadArray, save } from "../lib/persist";
+import { platform } from "../lib/platform";
 import { toast } from "./toast";
 
 export { pathKey as entryKey } from "../lib/entries";
@@ -256,7 +257,8 @@ export const useExplorerStore = create<ExplorerState>((set, get) => {
         if (launch) return get().navigate(launch, { push: false });
         const places = get().places ?? (await api.sidebarPlaces());
         const home = places.user.find((p) => p.kind === "home") ?? places.volumes[0];
-        return get().navigate(home ?? { path: "/" }, { push: false });
+        const fallback = platform === "windows" ? "C:\\" : "/";
+        return get().navigate(home ?? { path: fallback }, { push: false });
       } catch (e) {
         set({ error: e instanceof LaplaceError ? e : new LaplaceError("other", errorMessage(e)) });
       }

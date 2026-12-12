@@ -48,7 +48,17 @@ fn raw_b64(path: &Path) -> Option<String> {
     Some(STANDARD.encode(path.as_os_str().as_bytes()))
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+fn raw_b64(path: &Path) -> Option<String> {
+    use std::os::windows::ffi::OsStrExt;
+    let mut bytes = Vec::new();
+    for u in path.as_os_str().encode_wide() {
+        bytes.extend_from_slice(&u.to_le_bytes());
+    }
+    Some(STANDARD.encode(bytes))
+}
+
+#[cfg(not(any(unix, windows)))]
 fn raw_b64(_path: &Path) -> Option<String> {
     None
 }
@@ -70,7 +80,23 @@ fn bytes_to_path(bytes: Vec<u8>) -> Result<PathBuf> {
     Ok(PathBuf::from(OsString::from_vec(bytes)))
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+fn bytes_to_path(bytes: Vec<u8>) -> Result<PathBuf> {
+    use std::ffi::OsString;
+    use std::os::windows::ffi::OsStringExt;
+    if !bytes.len().is_multiple_of(2) {
+        return Err(Error::InvalidPath(
+            "odd byte length for wide Windows path".into(),
+        ));
+    }
+    let wide: Vec<u16> = bytes
+        .chunks_exact(2)
+        .map(|c| u16::from_le_bytes([c[0], c[1]]))
+        .collect();
+    Ok(PathBuf::from(OsString::from_wide(&wide)))
+}
+
+#[cfg(not(any(unix, windows)))]
 fn bytes_to_path(bytes: Vec<u8>) -> Result<PathBuf> {
     String::from_utf8(bytes)
         .map(PathBuf::from)

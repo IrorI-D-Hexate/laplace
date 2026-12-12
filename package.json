@@ -6,6 +6,6 @@
     "dev": "pnpm --dir ui dev",
     "build": "pnpm --dir ui build",
     "typecheck": "pnpm --dir ui typecheck",
-    "tauri": "ui/node_modules/.bin/tauri"
+    "tauri": "node ui/node_modules/@tauri-apps/cli/tauri.js"
   }
 }

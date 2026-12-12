@@ -97,9 +97,8 @@ impl FileEntry {
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_else(|| path.to_string_lossy().into_owned());
         let (display, raw) = encode_path(path);
-        let is_hidden = name.starts_with('.');
-
         let lmd = fs::symlink_metadata(path).ok();
+        let is_hidden = is_hidden_entry(path, &name, lmd.as_ref());
         let kind = lmd
             .as_ref()
             .map(|m| FileKind::from_file_type(m.file_type()))
@@ -151,6 +150,23 @@ impl FileEntry {
             extension,
         }
     }
+}
+
+fn is_hidden_entry(path: &Path, name: &str, lmd: Option<&Metadata>) -> bool {
+    if name.starts_with('.') {
+        return true;
+    }
+    #[cfg(windows)]
+    if path.parent().is_some() {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_HIDDEN: u32 = 0x2;
+        if lmd.is_some_and(|m| (m.file_attributes() & FILE_ATTRIBUTE_HIDDEN) != 0) {
+            return true;
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = (path, lmd);
+    false
 }
 
 fn extension_of(name: &str) -> Option<String> {
