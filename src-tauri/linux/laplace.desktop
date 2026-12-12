@@ -1,0 +1,14 @@
+[Desktop Entry]
+Categories=System;FileTools;FileManager;Utility;
+{{#if comment}}
+Comment={{comment}}
+{{/if}}
+Exec={{exec}} %F
+StartupWMClass={{exec}}
+Icon={{icon}}
+Name={{name}}
+GenericName=File Manager
+Keywords=folder;files;explorer;manager;
+Terminal=false
+Type=Application
+MimeType=inode/directory;
