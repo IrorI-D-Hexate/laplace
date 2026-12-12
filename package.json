@@ -1,0 +1,11 @@
+{
+  "name": "laplace",
+  "private": true,
+  "description": "Task shortcuts for the Laplace repository. The frontend lives in ui/.",
+  "scripts": {
+    "dev": "pnpm --dir ui dev",
+    "build": "pnpm --dir ui build",
+    "typecheck": "pnpm --dir ui typecheck",
+    "tauri": "ui/node_modules/.bin/tauri"
+  }
+}
