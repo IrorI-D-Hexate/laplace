@@ -171,4 +171,14 @@ mod tests {
         assert_eq!(names, ["/", "home", "user", "ダウンロード"]);
         assert_eq!(c[2].dir.path, "/home/user");
     }
+
+    #[test]
+    fn compare_names_breaks_case_ties_deterministically() {
+        let mut names = ["makefile", "Makefile", "README.md", "readme.md", "b"];
+        names.sort_by(|a, b| compare_names(a, b));
+        assert_eq!(
+            names,
+            ["b", "Makefile", "makefile", "README.md", "readme.md"]
+        );
+    }
 }

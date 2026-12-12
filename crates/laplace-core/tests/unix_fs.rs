@@ -42,7 +42,15 @@ fn mkfifo(path: &Path) {
 fn non_utf8_name_can_be_listed_and_reopened() {
     let tmp = tempfile::tempdir().unwrap();
     let raw = tmp.path().join(OsStr::from_bytes(b"caf\xe9.txt")); // Latin-1 é
-    fs::write(&raw, b"hello").unwrap();
+    if let Err(e) = fs::write(&raw, b"hello") {
+        // macOS APFS (and ZFS with utf8only=on) rejects non-UTF-8 file names
+        // at creation time with EILSEQ / EINVAL.
+        if matches!(e.raw_os_error(), Some(libc::EILSEQ | libc::EINVAL)) {
+            eprintln!("skipped: file system rejects non-UTF-8 file names: {e}");
+            return;
+        }
+        panic!("unexpected write error: {e}");
+    }
     // Some syscall-filtering sandboxes reject non-UTF-8 path arguments to
     // stat(2) with EFAULT; real Linux file systems accept them.
     if let Err(e) = fs::symlink_metadata(&raw) {
@@ -125,7 +133,15 @@ fn hidden_files_are_filtered_and_counted() {
 #[test]
 fn case_variants_have_a_stable_order() {
     let tmp = tempfile::tempdir().unwrap();
-    for n in ["makefile", "Makefile", "README.md", "readme.md", "b"] {
+    fs::write(tmp.path().join("makefile"), b"").unwrap();
+    if tmp.path().join("Makefile").exists() {
+        // Default macOS APFS is case-insensitive, so `makefile` and `Makefile`
+        // refer to the same directory entry; `compare_names` itself is covered
+        // by unit tests in `services::fs::listing`.
+        eprintln!("skipped: temporary directory is on a case-insensitive file system");
+        return;
+    }
+    for n in ["Makefile", "README.md", "readme.md", "b"] {
         fs::write(tmp.path().join(n), b"").unwrap();
     }
     let expected = ["b", "Makefile", "makefile", "README.md", "readme.md"];
