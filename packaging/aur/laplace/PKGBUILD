@@ -1,0 +1,64 @@
+# Maintainer: IrorI-D-Hexate <irori.d.hexate@mail.hexate-tl.com>
+pkgname=laplace
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='A fast, flexible, and extensible file explorer for Linux and macOS'
+arch=('x86_64' 'aarch64')
+url='https://github.com/IrorI-D-Hexate/laplace'
+license=('MIT')
+depends=(
+  'cairo'
+  'dbus'
+  'gcc-libs'
+  'gdk-pixbuf2'
+  'glib2'
+  'glibc'
+  'gtk3'
+  'hicolor-icon-theme'
+  'libsoup3'
+  'webkit2gtk-4.1'
+)
+makedepends=(
+  'cargo'
+  'nodejs'
+  'pnpm'
+)
+options=('!lto')
+source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz")
+# Updated automatically to the release tarball SHA-256 by scripts/update-aur.sh
+# (and .github/workflows/aur.yml) when publishing a tagged release to the AUR.
+sha256sums=('SKIP')
+
+prepare() {
+  cd "${pkgname}-${pkgver}"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+  pnpm --dir ui install --frozen-lockfile --store-dir "${srcdir}/.pnpm-store"
+}
+
+build() {
+  cd "${pkgname}-${pkgver}"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR="${PWD}/target"
+  pnpm --dir ui build
+  pnpm tauri build --no-bundle --config '{"build":{"beforeBuildCommand":""}}' -- --frozen
+}
+
+check() {
+  cd "${pkgname}-${pkgver}"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR="${PWD}/target"
+  cargo test --frozen --workspace
+}
+
+package() {
+  cd "${pkgname}-${pkgver}"
+  install -Dm755 "target/release/laplace" "${pkgdir}/usr/bin/laplace"
+  install -Dm644 "packaging/linux/laplace.desktop" "${pkgdir}/usr/share/applications/laplace.desktop"
+  install -Dm644 "src-tauri/icons/32x32.png" "${pkgdir}/usr/share/icons/hicolor/32x32/apps/laplace.png"
+  install -Dm644 "src-tauri/icons/64x64.png" "${pkgdir}/usr/share/icons/hicolor/64x64/apps/laplace.png"
+  install -Dm644 "src-tauri/icons/128x128.png" "${pkgdir}/usr/share/icons/hicolor/128x128/apps/laplace.png"
+  install -Dm644 "src-tauri/icons/128x128@2x.png" "${pkgdir}/usr/share/icons/hicolor/256x256/apps/laplace.png"
+  install -Dm644 "src-tauri/icons/icon.png" "${pkgdir}/usr/share/icons/hicolor/512x512/apps/laplace.png"
+  install -Dm644 "LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}

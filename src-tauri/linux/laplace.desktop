@@ -1,5 +1,5 @@
 [Desktop Entry]
-Categories=System;FileTools;FileManager;Utility;
+Categories=System;FileTools;FileManager;
 {{#if comment}}
 Comment={{comment}}
 {{/if}}

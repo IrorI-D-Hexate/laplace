@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Laplace
+GenericName=File Manager
+Comment=A fast, flexible, and extensible file explorer
+Exec=laplace %F
+StartupWMClass=laplace
+Icon=laplace
+Terminal=false
+Categories=System;FileTools;FileManager;
+Keywords=folder;files;explorer;manager;
+MimeType=inode/directory;

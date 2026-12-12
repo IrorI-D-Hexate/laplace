@@ -9,6 +9,35 @@ Rust と Tauri v2 で作る、Linux と macOS 向けの**高速で柔軟性が�
 | Linux（Wayland / X11） | 対応 | システムの WebKitGTK 4.1 を使用 |
 | macOS | 対応 | 信号機ボタン付きの Overlay タイトルバー |
 
+## インストール
+
+### Arch Linux / CachyOS（AUR）
+
+```bash
+paru -S laplace
+# または
+yay -S laplace
+```
+
+ローカルのクローンから直接 `pacman` パッケージとしてビルド・導入する場合：
+
+```bash
+./scripts/setup-cachyos.sh   # 初回のみ
+pnpm --dir ui install --frozen-lockfile
+cargo tauri build -b pacman
+(cd target/release/bundle/pacman && makepkg -si)
+```
+
+### Debian / Ubuntu / Fedora / macOS
+
+[GitHub Releases](https://github.com/IrorI-D-Hexate/laplace/releases) から各環境向けのインストーラー（`.deb` / `.rpm` / `.AppImage` / `.dmg`）を取得するか、`cargo tauri build` でソースから生成します（[ビルドと実行](#ビルドと実行)を参照）。
+
+### 既定のファイルマネージャーに設定する（Linux・任意）
+
+```bash
+xdg-mime default laplace.desktop inode/directory
+```
+
 ## 機能
 
 * サイドバー・ファイル一覧・プレビューの 3 ペイン（幅はドラッグで変更可能）
@@ -82,6 +111,13 @@ pnpm typecheck
 * **Wayland + NVIDIA でウィンドウが白（黒）くなる**：この組み合わせを検出すると、Laplace は `WEBKIT_DISABLE_DMABUF_RENDERER=1` を自動で設定します。`--disable-gpu` または `LAPLACE_DISABLE_GPU=1` で起動すると GPU 関連の回避策をすべて適用し、`LAPLACE_DISABLE_GPU=0` で自動設定を無効にできます。
 * **「Automatic refresh is off」と表示される**：inotify の監視数の上限に達しています。上限を上げる（例：`sudo sysctl fs.inotify.max_user_watches=524288`）か、`F5` で再読み込みしてください。
 * **ログの確認**：`RUST_LOG=laplace_lib=debug,laplace_core=debug laplace`
+
+### AUR への公開（メンテナ向け）
+
+AUR 用の定義一式は `packaging/aur/laplace/`（`PKGBUILD`、`.SRCINFO`、`.gitignore`）にあります。
+
+* **自動公開**：GitHub Release（`v*` タグ）を公開すると、リポジトリ Secret に `AUR_SSH_PRIVATE_KEY`（任意で `AUR_USERNAME`、`AUR_EMAIL`）が設定されていれば、`.github/workflows/aur.yml` がリリースタグの SHA-256 を計算して `ssh://aur@aur.archlinux.org/laplace.git` へ自動 push します。
+* **手動公開**：`v0.1.0` などのタグを push したあと、ローカルで `./scripts/update-aur.sh 0.1.0 --push` を実行します。
 
 ## 計画中の機能
 

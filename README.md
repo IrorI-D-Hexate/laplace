@@ -27,6 +27,35 @@
 | Linux (Wayland / X11) | Supported | Uses the system WebKitGTK 4.1 |
 | macOS | Supported | Overlay title bar with traffic lights |
 
+## Installation
+
+### Arch Linux / CachyOS (AUR)
+
+```bash
+paru -S laplace
+# or
+yay -S laplace
+```
+
+To build and install the AUR package directly from a local checkout:
+
+```bash
+./scripts/setup-cachyos.sh   # first time only
+pnpm --dir ui install --frozen-lockfile
+cargo tauri build -b pacman
+(cd target/release/bundle/pacman && makepkg -si)
+```
+
+### Debian / Ubuntu / Fedora / macOS
+
+Download the installer for your platform (`.deb`, `.rpm`, `.AppImage`, or `.dmg`) from [GitHub Releases](https://github.com/IrorI-D-Hexate/laplace/releases), or build it from source with `cargo tauri build` (see [Build and run](#build-and-run)).
+
+### Set as default file manager (Linux, optional)
+
+```bash
+xdg-mime default laplace.desktop inode/directory
+```
+
 ## Features
 
 - Three resizable panes: sidebar, file list, preview
@@ -100,6 +129,13 @@ pnpm typecheck
 - **White or black window on Wayland with NVIDIA**: Laplace sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` automatically when it detects this combination. Start with `--disable-gpu` or `LAPLACE_DISABLE_GPU=1` to apply all GPU workarounds, or set `LAPLACE_DISABLE_GPU=0` to turn the automatic setting off.
 - **"Automatic refresh is off"**: the inotify watch limit was reached. Raise it (for example `sudo sysctl fs.inotify.max_user_watches=524288`) or press `F5` to reload.
 - **Logs**: `RUST_LOG=laplace_lib=debug,laplace_core=debug laplace`
+
+### Publishing to AUR (Maintainers)
+
+AUR packaging files live in `packaging/aur/laplace/` (`PKGBUILD`, `.SRCINFO`, `.gitignore`).
+
+- **Automatic**: When a GitHub Release (`v*`) is published, `.github/workflows/aur.yml` updates `PKGBUILD` and `.SRCINFO` with the release tarball's SHA-256 and pushes to `ssh://aur@aur.archlinux.org/laplace.git` if the `AUR_SSH_PRIVATE_KEY` repository secret is configured (optional secrets: `AUR_USERNAME`, `AUR_EMAIL`).
+- **Manual**: After pushing a tag such as `v0.1.0`, run `./scripts/update-aur.sh 0.1.0 --push`.
 
 ## Planned Features
 

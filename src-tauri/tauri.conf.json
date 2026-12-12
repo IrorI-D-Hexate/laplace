@@ -62,6 +62,9 @@
       "deb": {
         "desktopTemplate": "linux/laplace.desktop"
       },
+      "pacman": {
+        "desktopTemplate": "linux/laplace.desktop"
+      },
       "rpm": {
         "desktopTemplate": "linux/laplace.desktop"
       }
