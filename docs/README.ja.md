@@ -1,31 +1,87 @@
-# Nohrs
+# Laplace
 
-Rustとgpuiを使用し、macOS Finderのモダンな代替となる、**高速で柔軟性があり、拡張可能なファイルエクスプローラー**を開発します。シームレスで高性能なインターフェースを通じて、日常的な使いやすさとパワーユーザー向けの機能性を両立することを目指しています。
+Rust と Tauri v2 で作る、Linux と macOS 向けの**高速で柔軟性があり、拡張可能なファイルエクスプローラー**です。シームレスで高性能なインターフェースを通じて、日常的な使いやすさとパワーユーザー向けの機能性を両立することを目指しています。
+
+## 対応プラットフォーム
+
+| プラットフォーム | 状態 | 備考 |
+| --- | --- | --- |
+| Linux（Wayland / X11） | 対応 | システムの WebKitGTK 4.1 を使用 |
+| macOS | 対応 | 信号機ボタン付きの Overlay タイトルバー |
+
+## 機能
+
+* サイドバー・ファイル一覧・プレビューの 3 ペイン（幅はドラッグで変更可能）
+* 数万ファイルでも滑らかな、仮想スクロール付きのリスト表示とグリッド表示
+* 列ヘッダーでのソートと列幅の変更。フォルダは常に先頭、`Makefile` と `makefile` の順序も安定
+* XDG ユーザーフォルダ（`~/ダウンロード` などの日本語名にも対応）、お気に入り、最近のフォルダ、マウント済みボリュームを表示するサイドバー
+* テキストと画像の安全なプレビュー。FIFO・デバイス・`/proc`・`/sys` は読み込まない
+* Unicode NFC 正規化によるフォルダ内の絞り込み（macOS で作られた NFD のファイル名も一致）
+* 開いているフォルダの自動更新（inotify による非再帰の監視）
+* ゴミ箱への移動と、ゴミ箱からの復元・完全削除（Linux は FreeDesktop 仕様）
+* Linux の非 UTF-8 ファイル名も正しく表示・操作可能
+* OS の設定に追従するライト / ダークテーマ
+
+### キーボードショートカット
+
+| 操作 | Linux | macOS |
+| --- | --- | --- |
+| 戻る / 進む | `Alt+←` / `Alt+→` | `⌘[` / `⌘]` |
+| 親フォルダへ | `Alt+↑`、`Backspace` | `⌘↑` |
+| 開く | `Enter` | `Enter`、`⌘↓` |
+| 隠しファイルの表示切替 | `Ctrl+H` | `⌘⇧.` |
+| フォルダ内の絞り込み | `Ctrl+F` | `⌘F` |
+| 再読み込み | `F5`、`Ctrl+R` | `⌘R` |
+| ゴミ箱へ移動 | `Delete` | `⌘⌫` |
+| すべて選択 | `Ctrl+A` | `⌘A` |
+| リスト / グリッド表示 | `Ctrl+1` / `Ctrl+2` | `⌘1` / `⌘2` |
 
 ## 開発
 
-* **ツールチェーン:** Rust (stable)、 `rust-toolchain.toml` によりバージョン固定
-* **ビルド (コアライブラリのみ):** `cargo build`
-* **GUIバイナリのビルド (プレースホルダーUI):** `cargo build --features gui`
-* **GUIバイナリの実行:** `cargo run --features gui --bin nohrs`
+### リポジトリ構成
 
-**注記**
+```text
+crates/laplace-core/   UI 非依存のコア（一覧・プレビュー・場所・監視・ゴミ箱）
+src-tauri/             Tauri v2 ホスト（パッケージ名 `laplace`。IPC コマンド、ウィンドウ設定）
+ui/                    フロントエンド（パッケージ名 `laplace-ui`。React + TypeScript + Vite + Tailwind CSS）
+```
 
-* 現在のGUIはプレースホルダー（仮の）エントリーポイントであり、gpuiの固定バージョンが選定され次第、接続される予定です。
+### 前提条件
 
-### gpuiのためのmacOS前提条件
+* Rust（stable、`rust-toolchain.toml` で固定）
+* Node.js と pnpm
+* Tauri CLI v2：`cargo install tauri-cli --version "^2"`。または `pnpm --dir ui install` の後に `pnpm tauri` で `ui/` 内の CLI を使う
+* Linux のシステムライブラリ
+  * Arch / CachyOS：`./scripts/setup-cachyos.sh`（パッケージを導入。`./scripts/check-env.sh` で確認）
+  * Debian / Ubuntu：`sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf`
+* macOS：Xcode Command Line Tools（`xcode-select --install`）
 
-gpuiはmacOS上でMetalを使用するため、XcodeとMetalツールチェーンが必要です。
+### ビルドと実行
 
-1.  App StoreからXcodeをインストールします（一度起動してセットアップを完了させてください）
-2.  コマンドラインツールをインストールします:
-    * `xcode-select --install`
-3.  CLIがインストールされたXcodeを使用するように設定します:
-    * `sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer`
-4.  ビルド時にMetalツールチェーンが見つからないとエラーが出る場合、取得します:
-    * `xcodebuild -downloadComponent MetalToolchain`
+リポジトリのルート（または `src-tauri/`）で実行します。
 
-上記を完了した後、再度GUIのビルドを試してください。
+```bash
+pnpm --dir ui install    # フロントエンドの依存を導入
+cargo tauri dev          # ホットリロード付きで起動
+cargo tauri build        # リリース用パッケージ（Linux は .deb / .rpm / .AppImage、macOS は .app / .dmg）
+```
+
+特定のフォルダを開いて起動する場合：`laplace /path/to/folder`
+
+### チェック
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+pnpm typecheck
+```
+
+### トラブルシューティング（Linux）
+
+* **Wayland + NVIDIA でウィンドウが白（黒）くなる**：この組み合わせを検出すると、Laplace は `WEBKIT_DISABLE_DMABUF_RENDERER=1` を自動で設定します。`--disable-gpu` または `LAPLACE_DISABLE_GPU=1` で起動すると GPU 関連の回避策をすべて適用し、`LAPLACE_DISABLE_GPU=0` で自動設定を無効にできます。
+* **「Automatic refresh is off」と表示される**：inotify の監視数の上限に達しています。上限を上げる（例：`sudo sysctl fs.inotify.max_user_watches=524288`）か、`F5` で再読み込みしてください。
+* **ログの確認**：`RUST_LOG=laplace_lib=debug,laplace_core=debug laplace`
 
 ## 計画中の機能
 
@@ -76,3 +132,9 @@ gpuiはmacOS上でMetalを使用するため、XcodeとMetalツールチェー�
 ### コードスタイル
 
 * **Rust (stable; `rust-toolchain.toml` によりツールチェーンを固定):** 標準的な規約に従ってください
+
+## リンク
+
+* **リポジトリ**: https://github.com/IrorI-D-Hexate/laplace
+* **Issue**: https://github.com/IrorI-D-Hexate/laplace/issues
+* **派生元**: Laplace は [nohrs](https://github.com/noh-rs/nohrs)（MIT）から派生しています

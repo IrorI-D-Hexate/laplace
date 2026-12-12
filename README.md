@@ -1,48 +1,105 @@
 <div align="center">
-  <img src="assets/doc/icon.png" alt="Nohrs Icon" width="128" height="128">
-  
-  # Nohrs
-  
-  **A fast, flexible, and extensible file explorer for macOS**
-  
-  Built with Rust 🦀 and gpui for blazing-fast performance
-  
+  <img src="assets/doc/icon.png" alt="Laplace Icon" width="128" height="128">
+
+  # Laplace
+
+  **A fast, flexible, and extensible file explorer for Linux and macOS**
+
+  Built with Rust 🦀 and Tauri v2
+
   [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
   [![Rust](https://img.shields.io/badge/rust-stable-orange.svg)](https://www.rust-lang.org)
-  [![Platform](https://img.shields.io/badge/platform-macOS-lightgrey.svg)](https://www.apple.com/macos)
-  
-  <img src="assets/doc/screen-shot.jpeg" alt="Nohrs Screenshot" width="800">
-  
+  [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-lightgrey.svg)](#supported-platforms)
+  [![Tauri](https://img.shields.io/badge/Tauri-v2-24c8db.svg)](https://v2.tauri.app)
+
+  <img src="assets/doc/screen-shot.jpeg" alt="Laplace Screenshot" width="800">
+
   ---
-  
-  A modern alternative to macOS Finder, combining everyday usability with power-user functionality through a seamless, high-performance interface.
-  
+
+  A modern file explorer combining everyday usability with power-user functionality through a seamless, high-performance interface.
+
 </div>
+
+## Supported platforms
+
+| Platform | Status | Notes |
+| --- | --- | --- |
+| Linux (Wayland / X11) | Supported | Uses the system WebKitGTK 4.1 |
+| macOS | Supported | Overlay title bar with traffic lights |
+
+## Features
+
+- Three resizable panes: sidebar, file list, preview
+- Virtualized list and grid views that stay smooth with tens of thousands of files
+- Sortable, resizable columns; folders always first; stable order for `Makefile` / `makefile`
+- Sidebar with XDG user folders (localized names such as `~/ダウンロード` work), favorites, recent folders and mounted volumes
+- Safe previews for text and images; FIFOs, devices, `/proc` and `/sys` are never read
+- Folder filter with Unicode NFC normalization (NFD names created on macOS match)
+- Automatic refresh of the open folder (non-recursive inotify watch)
+- Trash: move to trash, then restore or delete permanently (FreeDesktop trash on Linux)
+- Non-UTF-8 file names on Linux are listed and opened correctly
+- Light and dark themes following the OS
+
+### Keyboard shortcuts
+
+| Action | Linux | macOS |
+| --- | --- | --- |
+| Back / Forward | `Alt+Left` / `Alt+Right` | `⌘[` / `⌘]` |
+| Parent folder | `Alt+Up`, `Backspace` | `⌘↑` |
+| Open | `Enter` | `Enter`, `⌘↓` |
+| Show hidden files | `Ctrl+H` | `⌘⇧.` |
+| Filter this folder | `Ctrl+F` | `⌘F` |
+| Reload | `F5`, `Ctrl+R` | `⌘R` |
+| Move to Trash | `Delete` | `⌘⌫` |
+| Select all | `Ctrl+A` | `⌘A` |
+| List / Grid view | `Ctrl+1` / `Ctrl+2` | `⌘1` / `⌘2` |
 
 ## Development
 
-- Toolchain: Rust (stable), pinned via `rust-toolchain.toml`.
-- Build (core library only): `cargo build`
-- Build GUI binary (placeholder UI): `cargo build --features gui`
-  - Run GUI binary: `cargo run --features gui --bin nohrs`
+### Repository layout
 
-Notes
+```text
+crates/laplace-core/   UI-independent core (listing, preview, places, watcher, trash)
+src-tauri/             Tauri v2 host (package `laplace`: IPC commands, window config)
+ui/                    Frontend (package `laplace-ui`: React + TypeScript + Vite + Tailwind CSS)
+```
 
-- The GUI is currently a placeholder entry-point that will be wired to gpui once a pinned version is selected.
+### Prerequisites
 
-### macOS prerequisites for gpui
+- Rust (stable, pinned via `rust-toolchain.toml`)
+- Node.js and pnpm
+- Tauri CLI v2: `cargo install tauri-cli --version "^2"`, or use the copy in `ui/` through `pnpm tauri` after `pnpm --dir ui install`
+- Linux system libraries:
+  - Arch / CachyOS: `./scripts/setup-cachyos.sh` (installs the packages; check with `./scripts/check-env.sh`)
+  - Debian / Ubuntu: `sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf`
+- macOS: Xcode Command Line Tools (`xcode-select --install`)
 
-gpui uses Metal on macOS and requires Xcode and the Metal toolchain.
+### Build and run
 
-1. Install Xcode from the App Store (launch it once to finish setup)
-2. Install command line tools:
-   - `xcode-select --install`
-3. Ensure CLI uses the installed Xcode:
-   - `sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer`
-4. If build complains about missing Metal toolchain, fetch it:
-   - `xcodebuild -downloadComponent MetalToolchain`
+Run these from the repository root (or from `src-tauri/`):
 
-After completing the above, try building the GUI again.
+```bash
+pnpm --dir ui install    # frontend dependencies
+cargo tauri dev          # run with hot reload
+cargo tauri build        # release bundles: .deb / .rpm / .AppImage on Linux, .app / .dmg on macOS
+```
+
+To open a specific folder: `laplace /path/to/folder`.
+
+### Checks
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+pnpm typecheck
+```
+
+### Troubleshooting (Linux)
+
+- **White or black window on Wayland with NVIDIA**: Laplace sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` automatically when it detects this combination. Start with `--disable-gpu` or `LAPLACE_DISABLE_GPU=1` to apply all GPU workarounds, or set `LAPLACE_DISABLE_GPU=0` to turn the automatic setting off.
+- **"Automatic refresh is off"**: the inotify watch limit was reached. Raise it (for example `sudo sysctl fs.inotify.max_user_watches=524288`) or press `F5` to reload.
+- **Logs**: `RUST_LOG=laplace_lib=debug,laplace_core=debug laplace`
 
 ## Planned Features
 
@@ -97,5 +154,6 @@ Contributions are welcome! Please feel free to submit a pull request.
 
 ## Links
 
-- **Discord**: https://discord.gg/dZM7fUtE94  
-- **X (Twitter)**: https://x.com/nohrsdotapp
+- **Repository**: https://github.com/IrorI-D-Hexate/laplace
+- **Issues**: https://github.com/IrorI-D-Hexate/laplace/issues
+- **Upstream**: Laplace is derived from [nohrs](https://github.com/noh-rs/nohrs) (MIT)
