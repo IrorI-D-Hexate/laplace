@@ -29,3 +29,6 @@ src-tauri/gen/
 
 # personal
 /.specify
+
+# Local-only tooling (icon generator, see DESIGN.md)
+/scripts/gen-icon.py
