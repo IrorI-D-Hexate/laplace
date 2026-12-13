@@ -42,7 +42,7 @@ export function Sidebar() {
   const isCurrent = (p: PathRef) => current === pathKey(p);
 
   return (
-    <aside className="flex h-full flex-col gap-4 overflow-y-auto bg-bg-secondary px-2 py-3">
+    <aside className="flex h-full flex-col gap-5 overflow-y-auto bg-panel px-2 py-3">
       <Section title="Places">
         {(s.places?.user ?? []).map((p) => (
           <Item key={pathKey(p)} icon={PLACE_ICONS[p.kind]} label={p.label} title={p.path} active={isCurrent(p)} onClick={() => void s.navigate(p)} />
@@ -86,14 +86,14 @@ export function Sidebar() {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
-      <h2 className="mb-1 px-2 text-[11px] font-semibold uppercase tracking-wide text-muted">{title}</h2>
-      <div className="flex flex-col gap-px">{children}</div>
+      <h2 className="mb-1.5 px-2 text-[length:var(--font-size-micro)] font-medium text-fg-muted">{title}</h2>
+      <div className="flex flex-col gap-0.5">{children}</div>
     </section>
   );
 }
 
 function Empty({ children }: { children: ReactNode }) {
-  return <p className="px-2 py-1 text-xs text-muted">{children}</p>;
+  return <p className="px-2 py-1 text-[length:var(--font-size-small)] text-fg-muted">{children}</p>;
 }
 
 function Item(props: {
@@ -108,8 +108,8 @@ function Item(props: {
   return (
     <div
       className={
-        "group flex h-7 items-center gap-2 rounded-md px-2 " +
-        (active ? "bg-accent-light text-accent-strong" : "text-fg hover:bg-bg-hover")
+        "group flex h-[var(--sidebar-row-height)] items-center gap-2 rounded-[var(--radius-control)] px-2 " +
+        (active ? "bg-accent-surface text-accent-strong" : "text-fg hover:bg-hover")
       }
     >
       <button type="button" title={title ?? label} onClick={onClick} className="flex min-w-0 flex-1 items-center gap-2 text-left">
@@ -121,7 +121,7 @@ function Item(props: {
           type="button"
           title="Remove from favorites"
           onClick={onRemove}
-          className="hidden size-5 items-center justify-center rounded text-muted hover:bg-bg-hover hover:text-fg group-hover:flex"
+          className="hidden size-5 items-center justify-center rounded-[4px] text-fg-muted hover:bg-subtle hover:text-fg group-hover:flex"
         >
           <X size={12} />
         </button>

@@ -36,8 +36,8 @@ const EXT_ICON = new Map<string, LucideIcon>(BY_EXT.flatMap(([icon, exts]) => ex
 export function iconFor(e: FileEntry): { Icon: LucideIcon; tone: string } {
   if (e.isBrokenLink) return { Icon: Link2Off, tone: "text-danger" };
   if (isDirLike(e)) return { Icon: e.kind === "symlink" ? FolderSymlink : Folder, tone: "text-accent" };
-  if (e.kind === "fifo" || e.kind === "socket") return { Icon: Cable, tone: "text-muted" };
-  if (e.kind === "device") return { Icon: Cpu, tone: "text-muted" };
+  if (e.kind === "fifo" || e.kind === "socket") return { Icon: Cable, tone: "text-fg-muted" };
+  if (e.kind === "device") return { Icon: Cpu, tone: "text-fg-muted" };
   const Icon = (e.extension && EXT_ICON.get(e.extension)) || File;
   return { Icon, tone: "text-fg-secondary" };
 }

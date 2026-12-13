@@ -7,8 +7,8 @@ import { isDirLike, type FileEntry, type SortKey } from "../../lib/ipc";
 import { MIN_COLUMN_WIDTH, useExplorerStore, type ColumnWidths } from "../../stores/explorer";
 import { FileIcon } from "./FileIcon";
 
-const ROW_H = 28;
-const HEADER_H = 28;
+const ROW_H = 32;
+const HEADER_H = 30;
 /** Padding + icon + gap inside the name cell. */
 const NAME_CHROME = 12 + 15 + 8 + 12;
 
@@ -80,15 +80,15 @@ export function FileTable() {
   return (
     <div ref={scrollRef} className="relative h-full overflow-auto" onClick={(e) => e.target === e.currentTarget && clearSelection()}>
       <div style={{ minWidth: totalWidth }} className="min-w-full">
-        <div role="row" style={{ height: HEADER_H }} className="sticky top-0 z-10 flex border-b border-border bg-bg text-xs text-fg-secondary">
+        <div role="row" style={{ height: HEADER_H }} className="sticky top-0 z-10 flex border-b border-line bg-canvas text-[length:var(--font-size-small)] text-fg-muted">
           {COLUMNS.map((c) => (
             <div key={c.key} role="columnheader" style={{ width: columns[c.key] }} className="relative shrink-0">
               <button
                 type="button"
                 onClick={() => setSort(c.sort)}
-                className={`flex h-full w-full items-center gap-1 px-3 hover:bg-bg-hover ${c.align === "right" ? "justify-end" : ""}`}
+                className={`flex h-full w-full items-center gap-1 px-3 hover:bg-hover ${c.align === "right" ? "justify-end" : ""}`}
               >
-                <span className={sortKey === c.sort ? "font-medium text-fg" : ""}>{c.label}</span>
+                <span className={sortKey === c.sort ? "font-medium text-fg-secondary" : ""}>{c.label}</span>
                 {sortKey === c.sort && (sortAsc ? <ArrowUp size={12} /> : <ArrowDown size={12} />)}
               </button>
               <div
@@ -96,7 +96,7 @@ export function FileTable() {
                 aria-orientation="vertical"
                 title="Drag to resize"
                 onPointerDown={startResize(c.key)}
-                className="absolute right-0 top-1 bottom-1 w-1.5 cursor-col-resize border-r border-border hover:border-accent"
+                className="absolute right-0 top-1 bottom-1 w-1.5 cursor-col-resize border-r border-line hover:border-accent"
               />
             </div>
           ))}
@@ -112,7 +112,6 @@ export function FileTable() {
               <Row
                 key={key}
                 entry={e}
-                index={row.index}
                 top={row.start - HEADER_H}
                 selected={isSel}
                 focused={focus === row.index}
@@ -131,7 +130,6 @@ export function FileTable() {
 
 function Row(props: {
   entry: FileEntry;
-  index: number;
   top: number;
   selected: boolean;
   focused: boolean;
@@ -140,8 +138,7 @@ function Row(props: {
   onClick: (e: React.MouseEvent) => void;
   onDoubleClick: () => void;
 }) {
-  const { entry: e, index, top, selected, focused, columns, displayName, onClick, onDoubleClick } = props;
-  const zebra = index % 2 === 1 ? "bg-bg-secondary" : "bg-bg";
+  const { entry: e, top, selected, focused, columns, displayName, onClick, onDoubleClick } = props;
   return (
     <div
       role="row"
@@ -152,22 +149,23 @@ function Row(props: {
       style={{ height: ROW_H, transform: `translateY(${top}px)` }}
       className={
         "absolute left-0 flex w-full items-center " +
-        (selected ? "bg-accent-light" : `${zebra} hover:bg-bg-hover`) +
-        (focused ? " outline outline-1 -outline-offset-1 outline-accent" : "") +
+        (selected ? "bg-accent-surface" : "hover:bg-hover") +
+        (focused && !selected ? " outline outline-1 -outline-offset-1 outline-accent/60" : "") +
         (e.isHidden ? " opacity-70" : "")
       }
     >
+      {selected && <span aria-hidden className="absolute inset-y-0 left-0 w-[var(--indicator-width)] bg-accent" />}
       <div style={{ width: columns.name }} className="flex shrink-0 items-center gap-2 overflow-hidden px-3">
         <FileIcon entry={e} />
         <span className={`whitespace-nowrap ${e.isBrokenLink ? "text-danger line-through" : ""}`}>{displayName}</span>
       </div>
-      <div style={{ width: columns.size }} className="shrink-0 truncate px-3 text-right text-xs tabular-nums text-fg-secondary">
+      <div style={{ width: columns.size }} className="shrink-0 truncate px-3 text-right text-[length:var(--font-size-small)] tabular-nums text-fg-secondary">
         {isDirLike(e) ? "—" : formatSize(e.size)}
       </div>
-      <div style={{ width: columns.modified }} className="shrink-0 truncate px-3 text-xs text-fg-secondary">
+      <div style={{ width: columns.modified }} className="shrink-0 truncate px-3 text-[length:var(--font-size-small)] tabular-nums text-fg-secondary">
         {formatDate(e.modified)}
       </div>
-      <div style={{ width: columns.kind }} className="shrink-0 truncate px-3 text-xs text-fg-secondary">
+      <div style={{ width: columns.kind }} className="shrink-0 truncate px-3 text-[length:var(--font-size-small)] text-fg-secondary">
         {kindLabel(e)}
       </div>
     </div>

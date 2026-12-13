@@ -1,5 +1,7 @@
 import { Search, X } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { Input } from "../../components/ui/Input";
+import { Kbd } from "../../components/ui/Kbd";
 import { useExplorerStore } from "../../stores/explorer";
 
 /** Floating filter for the current folder (NFC-normalized, see lib/entries). */
@@ -18,9 +20,8 @@ export function FloatingSearch() {
   if (!open) return null;
 
   return (
-    <div className="absolute right-4 top-3 z-20 flex w-80 items-center gap-2 rounded-lg border border-border bg-bg px-3 py-2 shadow-lg">
-      <Search size={14} className="shrink-0 text-muted" />
-      <input
+    <div className="absolute top-3 right-4 z-20 w-80 rounded-[var(--radius-popover)] bg-popover shadow-popover">
+      <Input
         ref={input}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
@@ -38,17 +39,23 @@ export function FloatingSearch() {
           e.stopPropagation();
         }}
         placeholder="Filter this folder…"
-        spellCheck={false}
-        className="min-w-0 flex-1 bg-transparent text-[13px] text-fg outline-none placeholder:text-muted"
+        aria-label="Filter this folder"
+        wrapperClassName="h-9 bg-popover"
+        leading={<Search size={14} />}
+        trailing={
+          <>
+            {query && (
+              <span className="text-[length:var(--font-size-small)] tabular-nums text-fg-secondary">
+                {matches.toLocaleString()} of {total.toLocaleString()}
+              </span>
+            )}
+            <Kbd>Esc</Kbd>
+            <button type="button" aria-label="Close filter" title="Close (Esc)" onClick={closeSearch} className="rounded-[4px] p-0.5 text-fg-muted hover:bg-hover hover:text-fg">
+              <X size={14} />
+            </button>
+          </>
+        }
       />
-      {query && (
-        <span className="shrink-0 text-xs tabular-nums text-fg-secondary">
-          {matches}/{total}
-        </span>
-      )}
-      <button type="button" title="Close (Esc)" onClick={closeSearch} className="shrink-0 rounded p-0.5 text-muted hover:bg-bg-hover hover:text-fg">
-        <X size={14} />
-      </button>
     </div>
   );
 }

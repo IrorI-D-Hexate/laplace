@@ -73,13 +73,13 @@ export function FileGrid() {
                   style={{ width: TILE_W - 8, height: TILE_H - 8 }}
                   className={
                     "m-1 flex flex-col items-center gap-1.5 rounded-lg p-2 " +
-                    (isSel ? "bg-accent-light" : "hover:bg-bg-hover") +
-                    (focus === index ? " outline outline-1 -outline-offset-1 outline-accent" : "") +
+                    (isSel ? "bg-accent-surface text-fg" : "hover:bg-hover") +
+                    (focus === index && !isSel ? " outline outline-1 -outline-offset-1 outline-accent/60" : "") +
                     (e.isHidden ? " opacity-70" : "")
                   }
                 >
                   <FileIcon entry={e} size={40} />
-                  <span className="line-clamp-2 w-full text-center text-xs leading-tight break-all">{e.name}</span>
+                  <span className="line-clamp-2 w-full text-center text-[length:var(--font-size-small)] leading-tight break-all">{e.name}</span>
                 </div>
               );
             })}

@@ -1,19 +1,21 @@
 import { AlertTriangle, FolderOpen, Loader, RefreshCwOff } from "lucide-react";
 import { useEffect } from "react";
-import { Group, Panel, Separator } from "react-resizable-panels";
-import { ExplorerHeader } from "../components/explorer/ExplorerHeader";
-import { FileGrid } from "../components/explorer/FileGrid";
-import { FileTable } from "../components/explorer/FileTable";
-import { FloatingSearch } from "../components/explorer/FloatingSearch";
-import { PreviewPane } from "../components/explorer/PreviewPane";
-import { Sidebar } from "../components/explorer/Sidebar";
-import { TrashView } from "../components/explorer/TrashView";
-import { pathKey } from "../lib/entries";
-import { onDirChanged } from "../lib/ipc";
-import { commandFor, isTypingTarget } from "../lib/keymap";
-import { useExplorerStore } from "../stores/explorer";
+import { EmptyState } from "../../components/ui/EmptyState";
+import { Pane, PaneGroup, PaneHandle } from "../../components/ui/PaneLayout";
+import { pathKey } from "../../lib/entries";
+import { onDirChanged } from "../../lib/ipc";
+import { commandFor, isTypingTarget } from "../../lib/keymap";
+import { useExplorerStore } from "../../stores/explorer";
+import { ExplorerHeader } from "./ExplorerHeader";
+import { FileGrid } from "./FileGrid";
+import { FileTable } from "./FileTable";
+import { FloatingSearch } from "./FloatingSearch";
+import { PreviewPane } from "./PreviewPane";
+import { Sidebar } from "./Sidebar";
+import { TrashView } from "./TrashView";
 
-export function ExplorerPage() {
+/** Explorer workspace: places sidebar, listing, and the inspector. */
+export function ExplorerWorkspace() {
   const view = useExplorerStore((s) => s.view);
   const cwd = useExplorerStore((s) => s.cwd);
 
@@ -42,35 +44,29 @@ export function ExplorerPage() {
   return (
     <div className="flex h-full flex-col">
       <ExplorerHeader />
-      <Group orientation="horizontal" className="min-h-0 flex-1">
-        <Panel id="sidebar" defaultSize={220} minSize={180} maxSize={360} groupResizeBehavior="preserve-pixel-size">
+      <PaneGroup>
+        <Pane id="sidebar" defaultSize={220} minSize={180} maxSize={360} fixed>
           <Sidebar />
-        </Panel>
-        <ResizeHandle />
-        <Panel id="files" minSize={280}>
-          <div className="relative flex h-full flex-col bg-bg">
+        </Pane>
+        <PaneHandle />
+        <Pane id="files" minSize={280}>
+          <div className="relative flex h-full flex-col bg-canvas">
             <WatchNotice />
             <div className="min-h-0 flex-1">{view === "trash" ? <TrashView /> : <Listing key={cwd ? pathKey(cwd) : ""} />}</div>
             {view === "dir" && <FloatingSearch />}
           </div>
-        </Panel>
+        </Pane>
         {view === "dir" && (
           <>
-            <ResizeHandle />
-            <Panel id="preview" defaultSize={320} minSize={240} maxSize={600} groupResizeBehavior="preserve-pixel-size">
-              <div className="h-full border-l border-border">
-                <PreviewPane />
-              </div>
-            </Panel>
+            <PaneHandle />
+            <Pane id="preview" defaultSize={320} minSize={240} maxSize={600} fixed>
+              <PreviewPane />
+            </Pane>
           </>
         )}
-      </Group>
+      </PaneGroup>
     </div>
   );
-}
-
-function ResizeHandle() {
-  return <Separator className="w-px bg-border outline-none transition-colors hover:bg-accent data-[separator=active]:bg-accent" />;
 }
 
 function Listing() {
@@ -91,23 +87,29 @@ function Listing() {
           ? "This folder no longer exists."
           : error.message;
     return (
-      <Centered icon={<AlertTriangle size={28} className="text-danger" />}>
-        <p>{hint}</p>
-        {error.path && <code className="mt-1 block text-xs break-all text-muted">{error.path}</code>}
-      </Centered>
+      <EmptyState
+        icon={<AlertTriangle size={28} className="text-danger" />}
+        title={hint}
+        description={error.path && <code className="block font-mono text-[11px] break-all text-fg-muted select-text">{error.path}</code>}
+      />
     );
   }
   if (count === 0) {
-    if (loading) return <Centered icon={<Loader size={22} className="animate-spin text-muted" />}>Loading…</Centered>;
+    if (loading) return <EmptyState icon={<Loader size={22} className="animate-spin" />} title="Loading…" />;
     return (
-      <Centered icon={<FolderOpen size={30} strokeWidth={1.5} className="text-muted" />}>
-        <p>{query ? "No matching items" : "This folder is empty"}</p>
-        {!query && !showHidden && hiddenCount > 0 && (
-          <button type="button" onClick={toggleHidden} className="mt-1 text-xs text-accent-strong hover:underline">
-            Show {hiddenCount} hidden item{hiddenCount === 1 ? "" : "s"}
-          </button>
-        )}
-      </Centered>
+      <EmptyState
+        icon={<FolderOpen size={30} strokeWidth={1.5} />}
+        title={query ? "No matching items" : "This folder is empty"}
+        action={
+          !query &&
+          !showHidden &&
+          hiddenCount > 0 && (
+            <button type="button" onClick={toggleHidden} className="text-[length:var(--font-size-small)] text-accent-strong hover:underline">
+              Show {hiddenCount} hidden item{hiddenCount === 1 ? "" : "s"}
+            </button>
+          )
+        }
+      />
     );
   }
   return viewMode === "grid" ? <FileGrid /> : <FileTable />;
@@ -117,18 +119,9 @@ function WatchNotice() {
   const notice = useExplorerStore((s) => s.watchNotice);
   if (!notice) return null;
   return (
-    <div className="flex shrink-0 items-center gap-2 border-b border-border bg-bg-secondary px-3 py-1.5 text-xs text-fg-secondary">
+    <div className="flex shrink-0 items-center gap-2 border-b border-line bg-panel px-3 py-1.5 text-[length:var(--font-size-small)] text-fg-secondary">
       <RefreshCwOff size={13} className="shrink-0" />
       {notice}
-    </div>
-  );
-}
-
-function Centered({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-sm text-fg-secondary">
-      {icon}
-      <div>{children}</div>
     </div>
   );
 }
