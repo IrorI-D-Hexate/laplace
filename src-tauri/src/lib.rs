@@ -4,6 +4,7 @@ pub mod commands;
 pub mod platform;
 mod protocol;
 pub mod state;
+pub mod transfers;
 
 use laplace_core::core::telemetry::logging::init_logging;
 use state::AppState;
@@ -38,6 +39,15 @@ pub fn run() {
             commands::fs::fs_restore_trash,
             commands::fs::fs_purge_trash,
             commands::fs::fs_open_default,
+            commands::fs::fs_create_dir,
+            commands::fs::fs_create_file,
+            commands::fs::fs_rename,
+            commands::fs::fs_plan_transfer,
+            commands::fs::fs_transfer_items,
+            commands::fs::fs_cancel_transfer,
+            commands::fs::fs_undo_last,
+            commands::fs::fs_undo_entry,
+            commands::fs::fs_list_journal,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Laplace");

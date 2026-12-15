@@ -13,6 +13,8 @@ import {
 } from "../lib/ipc";
 import { load, loadArray, save } from "../lib/persist";
 import { platform } from "../lib/platform";
+import { useClipboardStore } from "./clipboard";
+import { useJournalStore } from "./journal";
 import { toast } from "./toast";
 
 export { pathKey as entryKey } from "../lib/entries";
@@ -419,11 +421,16 @@ export const useExplorerStore = create<ExplorerState>((set, get) => {
       const items = s.selectedEntries();
       if (!items.length) return;
       try {
+        // Journaled in the backend, so the move can be undone.
         await api.trashItems(items);
+        // Trashed entries must not linger in the clipboard (dimmed rows, failing paste).
+        useClipboardStore.getState().prune(items);
         toast.info(items.length === 1 ? `Moved "${items[0]!.name}" to Trash` : `Moved ${items.length} items to Trash`);
         await get().reload(true);
       } catch (e) {
         toast.error(errorMessage(e));
+      } finally {
+        await useJournalStore.getState().refresh();
       }
     },
 
