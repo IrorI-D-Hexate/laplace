@@ -5,7 +5,9 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
 
 /**
  * Modal dialog: traps Tab focus, closes on Escape, and runs `onConfirm` on
- * Enter (outside multi-line fields). Focus returns to the opener on close.
+ * Enter (outside multi-line fields and buttons). The element marked
+ * `data-autofocus` (else the first focusable one) gets focus on open; focus
+ * returns to the opener on close.
  */
 export function Dialog(props: {
   open: boolean;
@@ -18,23 +20,46 @@ export function Dialog(props: {
 }) {
   const { open, title, onClose, onConfirm, footer, className, children } = props;
   const panel = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
     const opener = document.activeElement as HTMLElement | null;
-    const first = panel.current?.querySelector<HTMLElement>(FOCUSABLE);
+    const preferred = panel.current?.querySelector<HTMLElement>("[data-autofocus]");
+    const first = preferred ?? panel.current?.querySelector<HTMLElement>(FOCUSABLE);
     (first ?? panel.current)?.focus();
-    return () => opener?.focus?.();
+    const onDocKey = (e: KeyboardEvent) => {
+      if (e.isComposing || panel.current?.contains(e.target as Node)) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        onCloseRef.current();
+      } else if (e.key === "Tab") {
+        const target = panel.current?.querySelector<HTMLElement>(FOCUSABLE);
+        if (target) {
+          e.preventDefault();
+          target.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", onDocKey, true);
+    return () => {
+      document.removeEventListener("keydown", onDocKey, true);
+      opener?.focus?.();
+    };
   }, [open]);
 
   if (!open) return null;
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     e.stopPropagation();
+    if (e.nativeEvent.isComposing) return;
     if (e.key === "Escape") {
       e.preventDefault();
       onClose();
-    } else if (e.key === "Enter" && onConfirm && (e.target as HTMLElement).tagName !== "TEXTAREA") {
+    } else if (e.key === "Enter" && onConfirm && !["TEXTAREA", "BUTTON"].includes((e.target as HTMLElement).tagName)) {
+      // A focused button activates itself; Enter elsewhere confirms.
       e.preventDefault();
       onConfirm();
     } else if (e.key === "Tab") {
@@ -42,10 +67,11 @@ export function Dialog(props: {
       if (!nodes.length) return;
       const first = nodes[0]!;
       const last = nodes[nodes.length - 1]!;
-      if (e.shiftKey && document.activeElement === first) {
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || active === panel.current)) {
         e.preventDefault();
         last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
+      } else if (!e.shiftKey && (active === last || active === panel.current)) {
         e.preventDefault();
         first.focus();
       }

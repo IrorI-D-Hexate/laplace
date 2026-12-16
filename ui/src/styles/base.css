@@ -64,6 +64,10 @@ body {
   cursor: default;
 }
 
+img {
+  -webkit-user-drag: none;
+}
+
 /* Japanese text reads better slightly looser. */
 html:lang(ja) body {
   line-height: 1.6;

@@ -17,9 +17,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import { cx } from "../../lib/cx";
 import { pathKey } from "../../lib/entries";
 import type { PathRef, PlaceKind } from "../../lib/ipc";
 import { useExplorerStore } from "../../stores/explorer";
+import { placeDropId, useDropActive } from "./dnd";
 
 const PLACE_ICONS: Record<PlaceKind, LucideIcon> = {
   home: House,
@@ -45,7 +47,15 @@ export function Sidebar() {
     <aside className="flex h-full flex-col gap-5 overflow-y-auto bg-panel px-2 py-3">
       <Section title="Places">
         {(s.places?.user ?? []).map((p) => (
-          <Item key={pathKey(p)} icon={PLACE_ICONS[p.kind]} label={p.label} title={p.path} active={isCurrent(p)} onClick={() => void s.navigate(p)} />
+          <Item
+            key={pathKey(p)}
+            icon={PLACE_ICONS[p.kind]}
+            label={p.label}
+            title={p.path}
+            active={isCurrent(p)}
+            dropId={placeDropId(p, "user")}
+            onClick={() => void s.navigate(p)}
+          />
         ))}
         <Item icon={Trash2} label="Trash" active={s.view === "trash"} onClick={() => void s.openTrash()} />
       </Section>
@@ -59,6 +69,7 @@ export function Sidebar() {
             label={baseName(f)}
             title={f.path}
             active={isCurrent(f)}
+            dropId={placeDropId(f, "fav")}
             onClick={() => void s.navigate(f)}
             onRemove={() => s.toggleFavorite(f)}
           />
@@ -68,14 +79,30 @@ export function Sidebar() {
       <Section title="Recent">
         {s.recent.length === 0 && <Empty>No recent folders.</Empty>}
         {s.recent.map((r) => (
-          <Item key={pathKey(r)} icon={Clock} label={baseName(r)} title={r.path} active={isCurrent(r)} onClick={() => void s.navigate(r)} />
+          <Item
+            key={pathKey(r)}
+            icon={Clock}
+            label={baseName(r)}
+            title={r.path}
+            active={isCurrent(r)}
+            dropId={placeDropId(r, "recent")}
+            onClick={() => void s.navigate(r)}
+          />
         ))}
       </Section>
 
       {!!s.places?.volumes.length && (
         <Section title="Devices">
           {s.places.volumes.map((v) => (
-            <Item key={pathKey(v)} icon={PLACE_ICONS[v.kind] ?? Folder} label={v.label} title={v.path} active={isCurrent(v)} onClick={() => void s.navigate(v)} />
+            <Item
+              key={pathKey(v)}
+              icon={PLACE_ICONS[v.kind] ?? Folder}
+              label={v.label}
+              title={v.path}
+              active={isCurrent(v)}
+              dropId={placeDropId(v, "vol")}
+              onClick={() => void s.navigate(v)}
+            />
           ))}
         </Section>
       )}
@@ -101,19 +128,26 @@ function Item(props: {
   label: string;
   title?: string;
   active?: boolean;
+  dropId?: string;
   onClick: () => void;
   onRemove?: () => void;
 }) {
-  const { icon: Icon, label, title, active, onClick, onRemove } = props;
+  const { icon: Icon, label, title, active, dropId, onClick, onRemove } = props;
+  const dropActive = useDropActive(dropId);
   return (
     <div
-      className={
-        "group flex h-[var(--sidebar-row-height)] items-center gap-2 rounded-[var(--radius-control)] px-2 " +
-        (active ? "bg-accent-surface text-accent-strong" : "text-fg hover:bg-hover")
-      }
+      data-drop-id={dropId}
+      className={cx(
+        "group flex h-[var(--sidebar-row-height)] items-center gap-2 rounded-[var(--radius-control)] px-2",
+        dropActive
+          ? "bg-accent-surface text-accent-strong outline outline-1 -outline-offset-1 outline-accent"
+          : active
+            ? "bg-accent-surface text-accent-strong"
+            : "text-fg hover:bg-hover",
+      )}
     >
       <button type="button" title={title ?? label} onClick={onClick} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-        <Icon size={15} className={`shrink-0 ${active ? "" : "text-fg-secondary"}`} />
+        <Icon size={15} className={`shrink-0 ${active || dropActive ? "" : "text-fg-secondary"}`} />
         <span className="truncate">{label}</span>
       </button>
       {onRemove && (

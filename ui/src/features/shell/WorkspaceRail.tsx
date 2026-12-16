@@ -16,7 +16,13 @@ export function WorkspaceRail() {
 
   return (
     <nav aria-label="Workspaces" className="flex h-full w-[var(--rail-width)] shrink-0 flex-col items-center gap-1 pt-2.5">
-      <img src="/icon.png" alt="Laplace" width={22} height={22} draggable={false} className="mb-3 size-[22px] rounded-[5px] [filter:var(--brand-mark-shadow)]" />
+      <img
+        src="/icon.png"
+        alt="Laplace"
+        width={22}
+        height={22}
+        className="pointer-events-none mb-3 size-[22px] rounded-[5px] select-none [filter:var(--brand-mark-shadow)]"
+      />
       {RAIL_WORKSPACES.map((p) => {
         const Icon = ICONS[p];
         const active = p === page;

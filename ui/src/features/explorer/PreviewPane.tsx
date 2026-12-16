@@ -117,7 +117,11 @@ function Content({ preview }: { preview: Preview }) {
       return (
         <div className="flex h-full flex-col gap-2 p-3">
           <div className="checkerboard flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-[var(--radius-control)] border border-line">
-            <img src={previewUrl(preview.entry)} alt={preview.entry.name} className="max-h-full max-w-full object-contain" draggable={false} />
+            <img
+              src={previewUrl(preview.entry)}
+              alt={preview.entry.name}
+              className="pointer-events-none max-h-full max-w-full object-contain select-none"
+            />
           </div>
           <div className="flex shrink-0 gap-1.5">
             <Badge>{formatSize(preview.entry.size)}</Badge>

@@ -87,14 +87,19 @@ ui/src/
 | `AppFrame` | 外枠 + macOS ドラッグストリップ + レール + インセットキャンバス + テレメトリ |
 | `PaneGroup` / `Pane` / `PaneHandle` | リサイズ可能な 2〜3 ペイン（`fixed` でピクセル幅維持） |
 | `PageToolbar` / `ToolbarDivider` | 44px コマンドヘッダー |
-| `PathBar` | インセットカプセル型パンくず（長いパスは `first › … › last N` に折りたたみ） |
+| `PathBar` | インセットカプセル型パンくず（長いパスは `first › … › last N` に折りたたみ。各セグメントは `dropId` / `dropActive` に対応） |
 | `Button` / `IconButton` | `primary` / `secondary` / `ghost` / `danger`。`IconButton` は `label`（必須）と `shortcut` をツールチップに出す |
 | `SegmentedControl` | 少数の排他選択（List / Grid 等） |
 | `Badge` | サイズ・MIME などの小ラベル（`tabular-nums`） |
 | `Kbd` | ショートカット表記（`shortcutLabel()` の出力をそのまま渡す） |
 | `Input` | 1 行入力（`leading` / `trailing` スロット） |
+| `InlineInput` | 一覧の行・タイル内インライン編集入力（初期選択範囲 `selectRange`・Enter/blur 確定・Esc キャンセル） |
 | `Popover` / `MenuItem` / `MenuSeparator` / `MenuLabel` | 画面端フリップ・外側クリック／Esc で閉じるポップオーバー |
+| `ContextMenu` | 座標指定の右クリックメニュー（画面端フリップ／クランプ・矢印キー移動・外側操作／スクロール／Esc で閉じる） |
 | `Dialog` | フォーカストラップ・Esc / Enter 対応のモーダル |
+| `DragGhost` | ポインタドラッグ中に追従するフローティングバッジ（操作種別チップ `badge` 対応） |
+| `DropOverlay` | ドロップ受け入れ領域を示す破線アクセント枠オーバーレイ |
+| `ProgressBar` | 進捗率（`0…1`）を示すスリムなプログレスバー |
 | `PropertyList` | 2 カラム整列のメタデータ表 |
 | `CodeViewer` | 行番号ガター付きモノスペース表示（折り返しなし・横スクロール） |
 | `ToastViewport` | トースト表示枠（ストアは Feature 側で接続） |

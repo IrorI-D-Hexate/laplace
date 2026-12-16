@@ -1,10 +1,15 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { kindLabel, pathKey, truncateMiddle } from "../../lib/entries";
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { InlineInput } from "../../components/ui/InlineInput";
+import { cx } from "../../lib/cx";
+import { kindLabel, pathKey, stemRange, truncateMiddle } from "../../lib/entries";
 import { formatDate, formatSize } from "../../lib/format";
 import { isDirLike, type FileEntry, type SortKey } from "../../lib/ipc";
+import { useIsCut } from "../../stores/clipboard";
 import { MIN_COLUMN_WIDTH, useExplorerStore, type ColumnWidths } from "../../stores/explorer";
+import { useFileOpsStore } from "../../stores/fileOps";
+import { beginEntryDrag, rowDropId, useDropActive } from "./dnd";
 import { FileIcon } from "./FileIcon";
 
 const ROW_H = 32;
@@ -26,9 +31,11 @@ export function FileTable() {
   const visible = useExplorerStore((s) => s.visible);
   const selected = useExplorerStore((s) => s.selected);
   const focus = useExplorerStore((s) => s.focus);
+  const revealSeq = useExplorerStore((s) => s.revealSeq);
   const sortKey = useExplorerStore((s) => s.sortKey);
   const sortAsc = useExplorerStore((s) => s.sortAsc);
   const storedColumns = useExplorerStore((s) => s.columns);
+  const renaming = useFileOpsStore((s) => s.renaming);
   const { setSort, setColumnWidth, clickEntry, activate, clearSelection } = useExplorerStore.getState();
 
   // Live widths while dragging; committed to the store on pointer up.
@@ -46,8 +53,15 @@ export function FileTable() {
   });
 
   useEffect(() => {
-    if (focus != null) virtualizer.scrollToIndex(focus, { align: "auto" });
-  }, [focus, virtualizer]);
+    if (focus == null) return;
+    virtualizer.scrollToIndex(focus, { align: "auto" });
+    const el = scrollRef.current;
+    if (!el) return;
+    const top = focus * ROW_H;
+    const bottom = (focus + 1) * ROW_H + HEADER_H;
+    if (el.scrollTop > top) el.scrollTop = top;
+    else if (el.scrollTop + el.clientHeight < bottom) el.scrollTop = bottom - el.clientHeight;
+  }, [focus, revealSeq, virtualizer]);
 
   const startResize = (col: keyof ColumnWidths) => (e: ReactPointerEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -74,13 +88,39 @@ export function FileTable() {
     el.addEventListener("pointercancel", up);
   };
 
+  const openEntryMenu = (ev: ReactMouseEvent, index: number, entry: FileEntry) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (!useExplorerStore.getState().selected.has(pathKey(entry))) {
+      clickEntry(index, { shift: false, toggle: false });
+    }
+    const entries = useExplorerStore.getState().selectedEntries();
+    const ops = useFileOpsStore.getState();
+    ops.cancelRename();
+    ops.openMenu({ x: ev.clientX, y: ev.clientY, target: "entries", entries });
+  };
+
   const font = bodyFont();
   const nameWidth = columns.name - NAME_CHROME;
 
   return (
-    <div ref={scrollRef} className="relative h-full overflow-auto" onClick={(e) => e.target === e.currentTarget && clearSelection()}>
+    <div
+      ref={scrollRef}
+      className="relative h-full overflow-auto"
+      onClick={(e) => {
+        if (!(e.target as HTMLElement).closest('[role="row"]')) clearSelection();
+      }}
+    >
       <div style={{ minWidth: totalWidth }} className="min-w-full">
-        <div role="row" style={{ height: HEADER_H }} className="sticky top-0 z-10 flex border-b border-line bg-canvas text-[length:var(--font-size-small)] text-fg-muted">
+        <div
+          role="row"
+          style={{ height: HEADER_H }}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+          className="sticky top-0 z-10 flex border-b border-line bg-canvas text-[length:var(--font-size-small)] text-fg-muted"
+        >
           {COLUMNS.map((c) => (
             <div key={c.key} role="columnheader" style={{ width: columns[c.key] }} className="relative shrink-0">
               <button
@@ -112,13 +152,16 @@ export function FileTable() {
               <Row
                 key={key}
                 entry={e}
+                index={row.index}
                 top={row.start - HEADER_H}
                 selected={isSel}
                 focused={focus === row.index}
+                renaming={renaming === key}
                 columns={columns}
                 displayName={truncateMiddle(e.name, nameWidth, font)}
                 onClick={(ev) => clickEntry(row.index, { shift: ev.shiftKey, toggle: ev.ctrlKey || ev.metaKey })}
                 onDoubleClick={() => activate(e)}
+                onContextMenu={(ev) => openEntryMenu(ev, row.index, e)}
               />
             );
           })}
@@ -130,34 +173,59 @@ export function FileTable() {
 
 function Row(props: {
   entry: FileEntry;
+  index: number;
   top: number;
   selected: boolean;
   focused: boolean;
+  renaming: boolean;
   columns: ColumnWidths;
   displayName: string;
-  onClick: (e: React.MouseEvent) => void;
+  onClick: (e: ReactMouseEvent) => void;
   onDoubleClick: () => void;
+  onContextMenu: (e: ReactMouseEvent) => void;
 }) {
-  const { entry: e, top, selected, focused, columns, displayName, onClick, onDoubleClick } = props;
+  const { entry: e, index, top, selected, focused, renaming, columns, displayName, onClick, onDoubleClick, onContextMenu } = props;
+  const isCut = useIsCut(e);
+  const dropId = isDirLike(e) && !e.isBrokenLink ? rowDropId(e) : undefined;
+  const dropActive = useDropActive(dropId);
+
   return (
     <div
       role="row"
       aria-selected={selected}
+      data-drop-id={dropId}
       title={e.name + (e.linkTarget ? ` → ${e.linkTarget}` : "")}
+      onPointerDown={(ev) => beginEntryDrag(ev, index)}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
+      onContextMenu={onContextMenu}
       style={{ height: ROW_H, transform: `translateY(${top}px)` }}
-      className={
-        "absolute left-0 flex w-full items-center " +
-        (selected ? "bg-accent-surface" : "hover:bg-hover") +
-        (focused && !selected ? " outline outline-1 -outline-offset-1 outline-accent/60" : "") +
-        (e.isHidden ? " opacity-70" : "")
-      }
+      className={cx(
+        "absolute left-0 flex w-full items-center",
+        dropActive
+          ? "bg-accent-surface outline outline-1 -outline-offset-1 outline-accent"
+          : selected
+            ? "bg-accent-surface"
+            : "hover:bg-hover",
+        focused && !selected && !dropActive && "outline outline-1 -outline-offset-1 outline-accent/60",
+        isCut ? "opacity-50" : e.isHidden && "opacity-70",
+      )}
     >
       {selected && <span aria-hidden className="absolute inset-y-0 left-0 w-[var(--indicator-width)] bg-accent" />}
       <div style={{ width: columns.name }} className="flex shrink-0 items-center gap-2 overflow-hidden px-3">
         <FileIcon entry={e} />
-        <span className={`whitespace-nowrap ${e.isBrokenLink ? "text-danger line-through" : ""}`}>{displayName}</span>
+        {renaming ? (
+          <InlineInput
+            initialValue={e.name}
+            selectRange={stemRange(e.name, isDirLike(e))}
+            ariaLabel={`Rename ${e.name}`}
+            onCommit={(val, reason) => useFileOpsStore.getState().commitRename(e, val, reason)}
+            onCancel={() => useFileOpsStore.getState().cancelRename()}
+            className="min-w-0 flex-1"
+          />
+        ) : (
+          <span className={cx("whitespace-nowrap", e.isBrokenLink && "text-danger line-through")}>{displayName}</span>
+        )}
       </div>
       <div style={{ width: columns.size }} className="shrink-0 truncate px-3 text-right text-[length:var(--font-size-small)] tabular-nums text-fg-secondary">
         {isDirLike(e) ? "—" : formatSize(e.size)}

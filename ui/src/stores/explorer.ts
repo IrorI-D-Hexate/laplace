@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { filterEntries, pathKey, sortEntries } from "../lib/entries";
+import { displayName, filterEntries, pathKey, sortEntries } from "../lib/entries";
 import {
   api,
   isDirLike,
@@ -11,9 +11,11 @@ import {
   type SortKey,
   type TrashEntry,
 } from "../lib/ipc";
+import { shortcutLabel } from "../lib/keymap";
 import { load, loadArray, save } from "../lib/persist";
 import { platform } from "../lib/platform";
 import { useClipboardStore } from "./clipboard";
+import { useFileOpsStore } from "./fileOps";
 import { useJournalStore } from "./journal";
 import { toast } from "./toast";
 
@@ -79,6 +81,8 @@ interface ExplorerState extends Prefs {
   focus: number | null;
   /** Index where a Shift range selection starts. */
   anchor: number | null;
+  /** Monotonic counter bumped when an entry must be scrolled into view. */
+  revealSeq: number;
   /** Columns in grid view, reported by the grid for keyboard navigation. */
   gridColumns: number;
 
@@ -104,11 +108,17 @@ interface ExplorerState extends Prefs {
 
   // selection
   clickEntry: (index: number, mods: { shift: boolean; toggle: boolean }) => void;
+  focusEntry: (index: number) => void;
   moveFocus: (delta: number, extend: boolean) => void;
   focusEdge: (edge: "start" | "end", extend: boolean) => void;
   selectAll: () => void;
   clearSelection: () => void;
   selectedEntries: () => FileEntry[];
+  /**
+   * Reloads the listing, then selects `entry` alone and moves the cursor to
+   * it (the list scrolls it into view). Used after create / rename.
+   */
+  revealEntry: (entry: PathRef) => Promise<void>;
 
   // view
   setSort: (key: SortKey) => void;
@@ -126,11 +136,11 @@ interface ExplorerState extends Prefs {
   isFavorite: (dir: PathRef | null) => boolean;
 
   // file operations
-  moveSelectionToTrash: () => Promise<void>;
+  moveSelectionToTrash: (entries?: FileEntry[]) => Promise<void>;
   openTrash: () => Promise<void>;
   toggleTrashSelection: (id: PathRef, additive: boolean) => void;
   restoreTrash: () => Promise<void>;
-  purgeTrash: () => Promise<void>;
+  purgeTrash: (skipConfirm?: boolean) => Promise<void>;
 }
 
 function persistPrefs(s: Prefs) {
@@ -186,6 +196,7 @@ export const useExplorerStore = create<ExplorerState>((set, get) => {
     selected: new Set(),
     focus: null,
     anchor: null,
+    revealSeq: 0,
     gridColumns: 1,
     searchOpen: false,
     query: "",
@@ -218,10 +229,22 @@ export const useExplorerStore = create<ExplorerState>((set, get) => {
           error: null,
           ...(keep ? {} : { selected: new Set<string>(), focus: null, anchor: null, query: "", searchOpen: false }),
         });
+        if (changedDir) {
+          useFileOpsStore.getState().resetTransient();
+        }
         if (keep) {
           // Drop selections whose files disappeared.
           const alive = new Set(res.entries.map(pathKey));
-          set({ selected: new Set([...get().selected].filter((k) => alive.has(k))) });
+          const nextSelected = new Set([...get().selected].filter((k) => alive.has(k)));
+          set({ selected: nextSelected });
+          const ops = useFileOpsStore.getState();
+          if (ops.renaming && !alive.has(ops.renaming)) ops.cancelRename();
+          if (ops.menu?.target === "entries") {
+            const menuAlive = ops.menu.entries
+              ? ops.menu.entries.some((e) => alive.has(pathKey(e)))
+              : nextSelected.size > 0;
+            if (!menuAlive) ops.closeMenu();
+          }
         }
         updateVisible({ entries: res.entries });
         if (changedDir) {
@@ -254,6 +277,7 @@ export const useExplorerStore = create<ExplorerState>((set, get) => {
 
     openInitial: async () => {
       void get().loadPlaces();
+      void useJournalStore.getState().refresh();
       try {
         const launch = await api.launchDir();
         if (launch) return get().navigate(launch, { push: false });
@@ -318,6 +342,8 @@ export const useExplorerStore = create<ExplorerState>((set, get) => {
       const entry = s.visible[index];
       if (!entry) return;
       const key = pathKey(entry);
+      const renaming = useFileOpsStore.getState().renaming;
+      if (renaming && renaming !== key) useFileOpsStore.getState().cancelRename();
       if (shift && s.anchor != null) {
         const [a, b] = s.anchor < index ? [s.anchor, index] : [index, s.anchor];
         const range = s.visible.slice(a, b + 1).map(pathKey);
@@ -331,6 +357,13 @@ export const useExplorerStore = create<ExplorerState>((set, get) => {
       } else {
         select([key], index, index);
       }
+    },
+
+    focusEntry: (index) => {
+      const s = get();
+      const entry = s.visible[index];
+      if (!entry) return;
+      set({ selected: new Set([pathKey(entry)]), focus: index, anchor: index, revealSeq: s.revealSeq + 1 });
     },
 
     moveFocus: (delta, extend) => {
@@ -367,7 +400,31 @@ export const useExplorerStore = create<ExplorerState>((set, get) => {
       return s.visible.filter((e) => s.selected.has(pathKey(e)));
     },
 
+    revealEntry: async (entry) => {
+      await get().reload(true);
+      const key = pathKey(entry);
+      let index = get().visible.findIndex((e) => pathKey(e) === key);
+      if (index < 0 && get().query) {
+        // Hidden by the filter: drop it so the new item can be shown.
+        updateVisible({ query: "", searchOpen: false });
+        index = get().visible.findIndex((e) => pathKey(e) === key);
+      }
+      if (index >= 0) {
+        set({ selected: new Set([key]), focus: index, anchor: index, revealSeq: get().revealSeq + 1 });
+      } else {
+        select([], null, null);
+        const maybeEntry = entry as Partial<FileEntry>;
+        const name = typeof maybeEntry.name === "string" ? maybeEntry.name : displayName(entry);
+        const isHiddenEntry =
+          maybeEntry.isHidden === true || name.startsWith(".") || get().entries.some((e) => pathKey(e) === key);
+        if (!get().showHidden && isHiddenEntry) {
+          toast.info(`"${name}" is hidden (${shortcutLabel("toggleHidden")} to show hidden files)`);
+        }
+      }
+    },
+
     setSort: (key) => {
+      useFileOpsStore.getState().closeMenu();
       const s = get();
       const sortAsc = s.sortKey === key ? !s.sortAsc : true;
       updateVisible({ sortKey: key, sortAsc, focus: null });
@@ -375,6 +432,7 @@ export const useExplorerStore = create<ExplorerState>((set, get) => {
     },
 
     setViewMode: (viewMode) => {
+      useFileOpsStore.getState().closeMenu();
       set({ viewMode });
       persistPrefs(get());
     },
@@ -415,10 +473,10 @@ export const useExplorerStore = create<ExplorerState>((set, get) => {
 
     isFavorite: (dir) => !!dir && get().favorites.some((f) => samePath(f, dir)),
 
-    moveSelectionToTrash: async () => {
+    moveSelectionToTrash: async (entries) => {
       const s = get();
       if (s.view !== "dir") return;
-      const items = s.selectedEntries();
+      const items = entries ?? s.selectedEntries();
       if (!items.length) return;
       try {
         // Journaled in the backend, so the move can be undone.
@@ -435,6 +493,7 @@ export const useExplorerStore = create<ExplorerState>((set, get) => {
     },
 
     openTrash: async () => {
+      useFileOpsStore.getState().resetTransient();
       set({ loading: true });
       try {
         const trash = await api.listTrash();
@@ -466,11 +525,11 @@ export const useExplorerStore = create<ExplorerState>((set, get) => {
       await get().openTrash();
     },
 
-    purgeTrash: async () => {
+    purgeTrash: async (skipConfirm = false) => {
       const s = get();
       const ids = s.trash.filter((t) => s.trashSelected.has(pathKey(t.id))).map((t) => t.id);
       if (!ids.length) return;
-      if (!window.confirm(`Permanently delete ${ids.length} item${ids.length > 1 ? "s" : ""}? This cannot be undone.`)) return;
+      if (!skipConfirm && !window.confirm(`Permanently delete ${ids.length} item${ids.length > 1 ? "s" : ""}? This cannot be undone.`)) return;
       try {
         await api.purgeTrash(ids);
       } catch (e) {

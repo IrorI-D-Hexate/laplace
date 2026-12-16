@@ -1,4 +1,20 @@
-import { ArrowLeft, ArrowRight, ArrowUp, Eye, EyeOff, HardDrive, LayoutGrid, List, RotateCw, Search, Star, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Eye,
+  EyeOff,
+  FilePlus,
+  FolderPlus,
+  HardDrive,
+  LayoutGrid,
+  List,
+  RotateCw,
+  Search,
+  Star,
+  Trash2,
+  Undo2,
+} from "lucide-react";
 import { IconButton } from "../../components/ui/Button";
 import { Kbd } from "../../components/ui/Kbd";
 import { ToolbarDivider } from "../../components/ui/PageToolbar";
@@ -7,7 +23,10 @@ import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { pathKey } from "../../lib/entries";
 import { shortcutLabel } from "../../lib/keymap";
 import { useExplorerStore, type ViewMode } from "../../stores/explorer";
+import { nextUndoSummary, useFileOpsStore } from "../../stores/fileOps";
+import { useJournalStore } from "../../stores/journal";
 import { WorkspaceToolbar } from "../shell/WorkspaceToolbar";
+import { crumbDropId } from "./dnd";
 
 const VIEW_OPTIONS = [
   { value: "list", label: "List view", content: <List size={14} />, shortcut: shortcutLabel("viewList") },
@@ -16,12 +35,27 @@ const VIEW_OPTIONS = [
 
 export function ExplorerHeader() {
   const s = useExplorerStore();
+  const canUndo = useJournalStore((st) => st.canUndo);
+  const undoSummary = useJournalStore((st) => nextUndoSummary(st.entries));
+  const activeDropId = useFileOpsStore((st) => st.drag?.target?.id ?? st.externalDrop?.target?.id ?? null);
+  const { openNewEntry, undo } = useFileOpsStore.getState();
   const inTrash = s.view === "trash";
   const favorite = s.isFavorite(s.cwd);
+  const canMutateDir = !inTrash && !!s.cwd && !s.error;
 
   const segments: PathSegment[] = inTrash
     ? [{ key: "trash", label: "Trash" }]
-    : s.breadcrumbs.map((c) => ({ key: pathKey(c.dir), label: c.name, title: c.dir.path, onSelect: () => void s.navigate(c.dir) }));
+    : s.breadcrumbs.map((c, i) => {
+        const dropId = crumbDropId(i);
+        return {
+          key: pathKey(c.dir),
+          label: c.name,
+          title: c.dir.path,
+          onSelect: () => void s.navigate(c.dir),
+          dropId,
+          dropActive: activeDropId === dropId,
+        };
+      });
 
   return (
     <WorkspaceToolbar
@@ -29,10 +63,39 @@ export function ExplorerHeader() {
         <>
           {!inTrash && (
             <>
+              <IconButton
+                label="New folder"
+                shortcut={shortcutLabel("newFolder")}
+                disabled={!canMutateDir}
+                onClick={() => openNewEntry("dir")}
+              >
+                <FolderPlus size={15} />
+              </IconButton>
+              <IconButton label="New file" disabled={!canMutateDir} onClick={() => openNewEntry("file")}>
+                <FilePlus size={15} />
+              </IconButton>
+            </>
+          )}
+          <IconButton
+            label={undoSummary ? `Undo: ${undoSummary}` : "Undo"}
+            shortcut={shortcutLabel("undo")}
+            disabled={!canUndo}
+            onClick={() => void undo()}
+          >
+            <Undo2 size={15} />
+          </IconButton>
+          {!inTrash && (
+            <>
+              <ToolbarDivider />
               <IconButton label={favorite ? "Remove from favorites" : "Add to favorites"} active={favorite} onClick={() => s.cwd && s.toggleFavorite(s.cwd)}>
                 <Star size={15} fill={favorite ? "currentColor" : "none"} />
               </IconButton>
-              <IconButton label="Show hidden files" shortcut={shortcutLabel("toggleHidden")} active={s.showHidden} onClick={s.toggleHidden}>
+              <IconButton
+                label={s.showHidden ? "Hide hidden files" : "Show hidden files"}
+                shortcut={shortcutLabel("toggleHidden")}
+                active={s.showHidden}
+                onClick={s.toggleHidden}
+              >
                 {s.showHidden ? <Eye size={15} /> : <EyeOff size={15} />}
               </IconButton>
               <ToolbarDivider />

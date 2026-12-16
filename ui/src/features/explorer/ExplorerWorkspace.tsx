@@ -1,13 +1,22 @@
-import { AlertTriangle, FolderOpen, Loader, RefreshCwOff } from "lucide-react";
+import { AlertTriangle, Files, FolderInput, FolderOpen, Loader, RefreshCwOff } from "lucide-react";
 import { useEffect } from "react";
+import { DragGhost } from "../../components/ui/DragGhost";
+import { DropOverlay } from "../../components/ui/DropOverlay";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Pane, PaneGroup, PaneHandle } from "../../components/ui/PaneLayout";
-import { pathKey } from "../../lib/entries";
+import { displayName, pathKey } from "../../lib/entries";
 import { onDirChanged } from "../../lib/ipc";
 import { commandFor, isTypingTarget } from "../../lib/keymap";
+import { useAppStore } from "../../stores/app";
 import { useExplorerStore } from "../../stores/explorer";
+import { useFileOpsStore } from "../../stores/fileOps";
+import { useJournalStore } from "../../stores/journal";
+import { useExternalDrop } from "./dnd";
+import { ExplorerContextMenu } from "./ExplorerContextMenu";
+import { ConflictDialog, NewEntryDialog } from "./ExplorerDialogs";
 import { ExplorerHeader } from "./ExplorerHeader";
 import { FileGrid } from "./FileGrid";
+import { FileIcon } from "./FileIcon";
 import { FileTable } from "./FileTable";
 import { FloatingSearch } from "./FloatingSearch";
 import { PreviewPane } from "./PreviewPane";
@@ -18,9 +27,15 @@ import { TrashView } from "./TrashView";
 export function ExplorerWorkspace() {
   const view = useExplorerStore((s) => s.view);
   const cwd = useExplorerStore((s) => s.cwd);
+  const drag = useFileOpsStore((s) => s.drag);
+  const externalDrop = useFileOpsStore((s) => s.externalDrop);
+
+  useExternalDrop();
 
   useEffect(() => {
+    void useJournalStore.getState().refresh();
     if (!useExplorerStore.getState().cwd) void useExplorerStore.getState().openInitial();
+    return () => useFileOpsStore.getState().resetTransient();
   }, []);
 
   // Refresh when the watched (current) directory changes on disk.
@@ -34,7 +49,21 @@ export function ExplorerWorkspace() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isTypingTarget(e.target) || e.defaultPrevented) return;
+      const ops = useFileOpsStore.getState();
+      if (
+        useAppStore.getState().page !== "explorer" ||
+        e.defaultPrevented ||
+        e.isComposing ||
+        isTypingTarget(e.target) ||
+        ops.newEntry !== null ||
+        ops.conflict !== null ||
+        ops.menu !== null ||
+        ops.renaming !== null ||
+        ops.drag !== null ||
+        document.querySelector('[role="dialog"], [role="menu"]') !== null
+      ) {
+        return;
+      }
       if (handleKey(e)) e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
@@ -52,8 +81,32 @@ export function ExplorerWorkspace() {
         <Pane id="files" minSize={280}>
           <div className="relative flex h-full flex-col bg-canvas">
             <WatchNotice />
-            <div className="min-h-0 flex-1">{view === "trash" ? <TrashView /> : <Listing key={cwd ? pathKey(cwd) : ""} />}</div>
+            <div
+              className="min-h-0 flex-1"
+              onContextMenu={(e) => {
+                const s = useExplorerStore.getState();
+                if (s.view !== "dir" || !s.cwd || s.error || s.loading) return;
+                e.preventDefault();
+                s.clearSelection();
+                const ops = useFileOpsStore.getState();
+                ops.cancelRename();
+                ops.openMenu({ x: e.clientX, y: e.clientY, target: "empty" });
+              }}
+            >
+              {view === "trash" ? <TrashView /> : <Listing key={cwd ? pathKey(cwd) : ""} />}
+            </div>
             {view === "dir" && <FloatingSearch />}
+            {view === "dir" && cwd && externalDrop && (
+              <DropOverlay
+                icon={<FolderInput size={18} />}
+                label={
+                  <span className="tabular-nums">
+                    Copy {externalDrop.count.toLocaleString()} {externalDrop.count === 1 ? "item" : "items"} to{" "}
+                    <strong className="font-medium text-fg">{externalDrop.target?.label ?? displayName(cwd)}</strong>
+                  </span>
+                }
+              />
+            )}
           </div>
         </Pane>
         {view === "dir" && (
@@ -65,6 +118,26 @@ export function ExplorerWorkspace() {
           </>
         )}
       </PaneGroup>
+
+      {drag && drag.entries[0] && (
+        <DragGhost
+          x={drag.x}
+          y={drag.y}
+          icon={
+            drag.entries.length === 1 ? (
+              <FileIcon entry={drag.entries[0]} size={15} />
+            ) : (
+              <Files size={15} className="text-accent" />
+            )
+          }
+          label={drag.entries.length === 1 ? drag.entries[0].name : `${drag.entries.length.toLocaleString()} items`}
+          badge={drag.copy ? "Copy" : undefined}
+        />
+      )}
+
+      <ExplorerContextMenu />
+      <NewEntryDialog />
+      <ConflictDialog />
     </div>
   );
 }
@@ -129,11 +202,13 @@ function WatchNotice() {
 /** Returns true if the key was handled. */
 function handleKey(e: KeyboardEvent): boolean {
   const s = useExplorerStore.getState();
+  const ops = useFileOpsStore.getState();
   const cmd = commandFor(e);
 
   if (s.view === "trash") {
     if (cmd === "back") s.goBack();
     else if (cmd === "reload") void s.reload();
+    else if (cmd === "undo") void ops.undo();
     else return false;
     return true;
   }
@@ -171,6 +246,26 @@ function handleKey(e: KeyboardEvent): boolean {
       return true;
     case "open":
       s.activateFocused();
+      return true;
+    case "rename":
+      ops.startRename();
+      return true;
+    case "newFolder":
+      ops.openNewEntry("dir");
+      return true;
+    case "undo":
+      void ops.undo();
+      return true;
+    case "copy":
+      // [R2-I-1] Yield to native browser copy whenever text is selected (e.g. PreviewPane / CodeViewer).
+      if (window.getSelection()?.toString()) return false;
+      ops.copySelection();
+      return true;
+    case "cut":
+      ops.cutSelection();
+      return true;
+    case "paste":
+      void ops.paste();
       return true;
     case null:
       break;

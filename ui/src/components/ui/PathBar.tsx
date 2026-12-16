@@ -7,6 +7,10 @@ export interface PathSegment {
   label: string;
   title?: string;
   onSelect?: () => void;
+  /** Rendered as `data-drop-id` so a pointer-drag owner can hit-test the segment. */
+  dropId?: string;
+  /** Highlight as the current drop target. */
+  dropActive?: boolean;
 }
 
 /**
@@ -46,9 +50,11 @@ export function PathBar(props: {
                 onClick={s.onSelect}
                 title={s.title ?? s.label}
                 aria-current={i === shown.length - 1 ? "location" : undefined}
+                data-drop-id={s.dropId}
                 className={cx(
-                  "truncate rounded-[4px] px-1.5 py-0.5 hover:bg-hover",
-                  i === shown.length - 1 ? "font-medium text-fg" : "text-fg-secondary",
+                  "truncate rounded-[4px] px-1.5 py-0.5",
+                  s.dropActive ? "bg-accent-surface text-accent-strong outline outline-1 outline-accent" : "hover:bg-hover",
+                  !s.dropActive && (i === shown.length - 1 ? "font-medium text-fg" : "text-fg-secondary"),
                 )}
               >
                 {s.label}
