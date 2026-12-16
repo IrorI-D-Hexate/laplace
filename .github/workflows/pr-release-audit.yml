@@ -25,6 +25,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: "Execute Phase 0 & 1 mechanical checks"
+        run: |
+          chmod +x scripts/run-ci-phase.sh scripts/ci-local.sh
+          ./scripts/run-ci-phase.sh 00-01
+
       - name: "Run gitleaks secret scan"
         uses: gitleaks/gitleaks-action@v2
         continue-on-error: true
@@ -32,10 +37,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: "Execute Phase 0 & 1 mechanical checks"
+      - name: "Archive gitleaks report & enforce secret-free gate"
         run: |
-          chmod +x scripts/run-ci-phase.sh scripts/ci-local.sh
-          ./scripts/run-ci-phase.sh 00-01
+          if [[ -f results.sarif ]]; then
+            mv results.sarif audit-artifacts/logs/gitleaks-results.sarif
+          fi
           if [[ "${{ steps.gitleaks.outcome }}" == "failure" ]]; then
             echo "Gitleaks detected exposed secrets" >&2
             exit 1
