@@ -96,13 +96,11 @@ fn bytes_to_path(bytes: Vec<u8>) -> Option<PathBuf> {
     };
     use std::ffi::OsString;
     use std::os::windows::ffi::OsStringExt;
-    if !bytes.len().is_multiple_of(2) {
+    let (chunks, rem) = bytes.as_chunks::<2>();
+    if !rem.is_empty() {
         return None;
     }
-    let wide: Vec<u16> = bytes
-        .chunks_exact(2)
-        .map(|c| u16::from_le_bytes([c[0], c[1]]))
-        .collect();
+    let wide: Vec<u16> = chunks.iter().copied().map(u16::from_le_bytes).collect();
     Some(PathBuf::from(OsString::from_wide(&wide)))
 }
 
