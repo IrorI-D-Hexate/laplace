@@ -138,9 +138,9 @@ ui/src/
 
 ## 7. アプリアイコン
 
-- 原本は `assets/icon.svg`（"Orbital Lens"）。生成スクリプト `scripts/gen-icon.py` は**ローカル専用**で Git 管理外（`.gitignore`）。手元に無い場合は `PLAN_V1.md` 付録 B を基に下記の調整を加えて再作成する。
+- 原本は `assets/icon.svg`（"Orbital Lens"）。生成スクリプト `scripts/gen-icon.py` は**ローカル専用**で Git 管理外（`.gitignore`）。
 - 暗い背景（ダークテーマ・暗い Dock / タスクバー）での視認性のため、アイボリーの粒子はカッパーより大きく（`WHITE_DOT_SCALE`）、角丸の外周に白い柔らかな影（`EDGE_SHADOW_*`）と明るい縁取りを付けている。調整はスクリプト冒頭の定数（`WHITE_DOT_SCALE = 1.6`, `EDGE_SHADOW_OPACITY = 0.5`, `EDGE_SHADOW_BLUR = 12`、縁取りは不透明度 0.42 / 0.16 / 0.14・線幅 5）で行う。
-- ラスタ版の再生成手順は `PLAN_V1.md` 付録 B を参照（`rsvg-convert` → `cargo tauri icon`）。レール上部のブランドマークは `ui/public/icon.png`（64px）を使う。
+- ラスタ版の再生成は `rsvg-convert` → `cargo tauri icon` で行う。レール上部のブランドマークは `ui/public/icon.png`（64px）を使う。
 
 ---
 
