@@ -1,0 +1,10 @@
+{
+  "scripts": {
+    "ci-local": {
+      "command": "./scripts/ci-local.sh"
+    },
+    "ci-audit-0-17": {
+      "command": "./scripts/run-ci-phase.sh all-mechanical && python3 ./scripts/evaluate-release-gate.py --mode full-release-gate"
+    }
+  }
+}

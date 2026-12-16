@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Copy to scripts/ci-local.custom.sh when a repository needs project-specific local CI steps
+# (for example, monorepo subdirectories, Tauri frontend+backend checks, or docker-compose config validation).
+set -euo pipefail
+
+echo "  -> Running project-specific checks..."
+# Example (Monorepo / Docker Compose):
+# docker compose config -q
+# (cd web && npm test)

@@ -1,0 +1,45 @@
+name: pr-audit-0-17
+on:
+  github.pull_request_created:
+    connection: CHANGE_ME_GITHUB_CONNECTION
+    filters:
+      repo: IrorI-D-Hexate/laplace
+      from_users: [IrorI-D-Hexate]
+run:
+  target:
+    daemon: htl-homesite01
+    cwd: /data/projects/GitHub/laplace
+    worktree:
+      mode: checkout-pr
+      prNumber: ${{ paseo.event.pull_request.number }}
+  agent:
+    provider: antigravity/gemini-4-carbon
+    mode: auto
+  max_runtime: 90m
+  idle_timeout: 15m
+  github:
+    connection: CHANGE_ME_GITHUB_CONNECTION
+    repositories: [IrorI-D-Hexate/laplace]
+    permissions:
+      contents: write
+      pull_requests: write
+      statuses: write
+  prompt: |
+    この PR（agents-handoff → main）に対して、`docs/audit/release-audit-0-17.md` に基づく 0〜17 のフル技術監査を実施してください。
+    本体ソースコードの書き換えは行わず、監査台帳（`docs/audit/findings.json` および `docs/audit/phases-0-17.json`）の更新と検証、PR レポート投稿、Commit Status の記録を行ってください。
+
+    1. Paseo ツールでこの PR worktree に 2 体の監査サブエージェントを並列起動すること（どちらもファイル編集禁止）：
+       - **Auditor-Carbon** (`antigravity/gemini-4-carbon`, thinking: `high`, mode: `plan`):
+         担当フェーズ: 2(アーキテクチャ・ADR・信頼境界・部分ロード防止), 3(公式仕様・依存互換性ファクトチェック), 6(Discord/外部API仕様・Intent・3秒defer・429対策 ※非該当なら理由を明記), 8(DBスキーマ・制約・ロール権限), 13(インフラ・緊急停止優先度・担当者未設定ガード・Runbook整合), 14(ドメイン固有会計・公開範囲)。
+       - **Auditor-Neon** (`antigravity/gemini-4-neon`, thinking: `xhigh`, mode: `plan`):
+         担当フェーズ: 4(精密コード・境界値・commit後の例外処理と補償分離), 5(認証認可鮮度TOCTOU・IDOR・CSRF・ログ機密露出), 7(async内同期ブロッキング・業務操作IDによる冪等性・競合), 9(Dockerfile再現性・ロック整合), 12(異時点復元時の二重加算・失効データ復活), 15(全指摘の個別反証 ＋ 複合障害連鎖の検証)。
+
+    2. 両サブエージェントの指摘を突き合わせ、誤検知を反証で除外したうえで、すべての有効な指摘を `CRITICAL` / `HIGH` / `MEDIUM` / `LOW` / `INFORMATIONAL` の5段階重大度と `CONFIRMED` / `HIGH_CONFIDENCE` の確信度、`counter_proof_checked: true` 付きで `docs/audit/findings.json` に記録し、完了したフェーズ（2, 3, 6, 15）を `docs/audit/phases-0-17.json` に記録すること。
+
+    3. `./scripts/run-ci-phase.sh all-mechanical` および `python3 scripts/evaluate-release-gate.py --mode full-release-gate` を実行し、Phase 16（`SHA256SUMS.txt`）と Phase 17（`GO` / `CONDITIONAL-GO` / `NO-GO`）の判定結果を得ること。
+
+    4. 生成された `audit-artifacts/release-gate-report.md` の内容を PR コメント（`reply` または `gh pr comment`）として投稿し、最新 head SHA に対して `GO` / `CONDITIONAL-GO` なら `state=success`、`NO-GO` なら `state=failure` を `context="paseo/ai-release-audit-0-17"` で GitHub Commit Status に記録すること。
+
+    5. 完了後に `finish_execution` を呼ぶこと。
+    Event context:
+    ${{ paseo.context }}

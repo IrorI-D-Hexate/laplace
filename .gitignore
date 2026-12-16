@@ -32,3 +32,6 @@ src-tauri/gen/
 
 # Local-only tooling (icon generator, see DESIGN.md)
 /scripts/gen-icon.py
+
+# Paseo 0-17 Audit runtime artifacts
+/audit-artifacts/
