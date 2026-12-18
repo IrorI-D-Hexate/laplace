@@ -1,0 +1,206 @@
+name: "PR Full Technical Audit (Phases 0-17)"
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+env:
+  AUDIT_ARTIFACTS_DIR: audit-artifacts
+  # Set to "1" on release-candidate PRs once project-specific dynamic hooks (scripts/audit-hooks/*.sh) are wired
+  STRICT_RELEASE_CANDIDATE: "0"
+
+jobs:
+  # ------------------------------------------------------------------
+  # Phases 0 & 1: Preservation, Full Inventory, Secrets & Unresolved Docs
+  # ------------------------------------------------------------------
+  phase-00-01-preservation-inventory:
+    name: "Phase 0-1: Preservation & Inventory"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: "Execute Phase 0 & 1 mechanical checks"
+        run: |
+          chmod +x scripts/run-ci-phase.sh scripts/ci-local.sh
+          ./scripts/run-ci-phase.sh 00-01
+
+      - name: "Run gitleaks secret scan"
+        uses: gitleaks/gitleaks-action@v2
+        continue-on-error: true
+        id: gitleaks
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: "Archive gitleaks report & enforce secret-free gate"
+        run: |
+          if [[ -f results.sarif ]]; then
+            mv results.sarif audit-artifacts/logs/gitleaks-results.sarif
+          fi
+          if [[ "${{ steps.gitleaks.outcome }}" == "failure" ]]; then
+            echo "Gitleaks detected exposed secrets" >&2
+            exit 1
+          fi
+
+      - name: "Upload Phase 0-1 evidence"
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidence-00-01
+          path: audit-artifacts/
+
+  # ------------------------------------------------------------------
+  # Phases 4, 5 & 9: Code Precision, Security SAST, Supply Chain & Clean Build
+  # ------------------------------------------------------------------
+  phase-04-05-09-static-security-supplychain:
+    name: "Phase 4, 5, 9: Code, Security & Supply Chain"
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+
+      - name: Frontend install and build
+        # Tauri embeds ui/dist at compile time, so it must exist before ci-local.sh runs cargo check/clippy/test.
+        run: |
+          pnpm --dir ui install --frozen-lockfile
+          pnpm --dir ui build
+
+      - name: "Execute Phase 4, 5 & 9 checks (AST, Lint, Lockfile, Dockerfile context)"
+        run: |
+          chmod +x scripts/run-ci-phase.sh scripts/ci-local.sh
+          STRICT_AST_AUDIT=1 ./scripts/run-ci-phase.sh 04-05-09
+
+      - name: "Phase 9: Trivy vulnerability & misconfiguration scan (CRITICAL/HIGH)"
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: fs
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+
+      - name: "Phase 9: Clean Docker build reproducibility check (if root Dockerfile exists)"
+        if: hashFiles('Dockerfile') != ''
+        run: |
+          mkdir -p audit-artifacts/logs
+          docker build --no-cache -t audit-clean-build:run1 .
+          docker image inspect audit-clean-build:run1 --format '{{.Id}} {{.RootFS.Layers}}' > audit-artifacts/logs/09-docker-run1.txt
+
+      - name: "Upload Phase 4-5-9 evidence"
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidence-04-05-09
+          path: audit-artifacts/
+
+  # ------------------------------------------------------------------
+  # Phases 7, 8, 10 & 14: Concurrency, DB Migrations, Abnormal & Domain Tests
+  # ------------------------------------------------------------------
+  phase-07-08-10-14-db-async-functional:
+    name: "Phase 7, 8, 10, 14: Async, DB & Functional"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: "Execute Phase 7, 8, 10 & 14 checks"
+        run: |
+          chmod +x scripts/run-ci-phase.sh
+          ./scripts/run-ci-phase.sh 07-08-10-14
+
+      - name: "Upload Phase 7-8-10-14 evidence"
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidence-07-08-10-14
+          path: audit-artifacts/
+
+  # ------------------------------------------------------------------
+  # Phases 11, 12 & 13: Load/SLO, Fault Tolerance/Recovery & Infra/Ops
+  # ------------------------------------------------------------------
+  phase-11-12-13-load-resilience-ops:
+    name: "Phase 11, 12, 13: Load, Resilience & Ops"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: "Execute Phase 11, 12 & 13 checks"
+        run: |
+          chmod +x scripts/run-ci-phase.sh
+          ./scripts/run-ci-phase.sh 11-12-13
+
+      - name: "Upload Phase 11-12-13 evidence"
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidence-11-12-13
+          path: audit-artifacts/
+
+  # ------------------------------------------------------------------
+  # Phases 16 & 17: Artifact Consolidation (SHA256SUMS) & Final Release Gate
+  # ------------------------------------------------------------------
+  phase-16-17-release-gate:
+    name: "Phase 16-17: Final Release Gate (CRITICAL/HIGH/MEDIUM)"
+    if: always()
+    needs:
+      - phase-00-01-preservation-inventory
+      - phase-04-05-09-static-security-supplychain
+      - phase-07-08-10-14-db-async-functional
+      - phase-11-12-13-load-resilience-ops
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: "Download all phase evidence artifacts"
+        uses: actions/download-artifact@v4
+        with:
+          pattern: evidence-*
+          path: audit-artifacts
+          merge-multiple: true
+
+      - name: "Evaluate Phases 0-17 & 5-Tier Severity Release Gate"
+        id: gate
+        run: |
+          python3 scripts/evaluate-release-gate.py \
+            --mode full-release-gate \
+            --artifacts-dir audit-artifacts \
+            --summary-out "$GITHUB_STEP_SUMMARY"
+
+      - name: "Ensure no upstream mechanical job crashed outside ledger"
+        if: >-
+          needs.phase-00-01-preservation-inventory.result != 'success' ||
+          needs.phase-04-05-09-static-security-supplychain.result != 'success' ||
+          needs.phase-07-08-10-14-db-async-functional.result != 'success' ||
+          needs.phase-11-12-13-load-resilience-ops.result != 'success'
+        run: |
+          echo "One or more upstream audit jobs failed or were cancelled." >&2
+          exit 1
+
+      - name: "Upload consolidated Phase 16-17 audit bundle & SHA256SUMS.txt"
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-audit-bundle-0-17
+          path: audit-artifacts/
+          retention-days: 90
