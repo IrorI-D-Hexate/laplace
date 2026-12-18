@@ -33,6 +33,8 @@ src-tauri/gen/
 # Local-only tooling & internal development plans
 /scripts/gen-icon.py
 /PLAN*.md
+/docs/handoff.md
+/docs/audit/
 
 # Paseo 0-17 Audit runtime artifacts
 /audit-artifacts/
