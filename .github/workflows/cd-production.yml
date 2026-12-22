@@ -1,0 +1,85 @@
+name: "CD Production Release (Post-Audit Gate)"
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-release-ledger:
+    name: "Re-verify Release Gate & Provenance"
+    runs-on: ubuntu-22.04
+    outputs:
+      commit_sha: ${{ steps.meta.outputs.commit_sha }}
+      tree_sha: ${{ steps.meta.outputs.tree_sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: "Record immutable release provenance"
+        id: meta
+        run: |
+          echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "tree_sha=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+
+      - name: Frontend install and build
+        # Tauri embeds ui/dist at compile time, so it must exist before ci-local.sh runs cargo check/clippy/test.
+        run: |
+          pnpm --dir ui install --frozen-lockfile
+          pnpm --dir ui build
+
+      - name: "Verify 0-17 audit ledger has 0 OPEN CRITICAL/HIGH/unaccepted MEDIUM"
+        run: |
+          chmod +x scripts/run-ci-phase.sh scripts/ci-local.sh
+          ./scripts/run-ci-phase.sh all-mechanical
+          python3 scripts/evaluate-release-gate.py \
+            --mode full-release-gate \
+            --artifacts-dir audit-artifacts \
+            --summary-out "$GITHUB_STEP_SUMMARY"
+
+      - name: "Archive release provenance bundle"
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-provenance-${{ github.sha }}
+          path: audit-artifacts/
+          retention-days: 90
+
+  # Configure Required Reviewers on the `production` GitHub Environment so a human operations owner gives final approval
+  deploy-production:
+    name: "Deploy to Production (Human Approval Required)"
+    needs: [verify-release-ledger]
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: "Execute project deployment hook"
+        run: |
+          echo "Deploying verified commit ${{ needs.verify-release-ledger.outputs.commit_sha }} (tree ${{ needs.verify-release-ledger.outputs.tree_sha }})"
+          if [[ -f "scripts/cd-deploy.sh" ]]; then
+            chmod +x scripts/cd-deploy.sh
+            ./scripts/cd-deploy.sh
+          else
+            echo "No scripts/cd-deploy.sh configured yet; provenance and release gate verified."
+          fi
