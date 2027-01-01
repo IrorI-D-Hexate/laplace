@@ -1,7 +1,7 @@
 # Maintainer: IrorI-D-Hexate <irori.d.hexate@mail.hexate-tl.com>
 pkgname=laplace
 pkgver=0.3.0
-pkgrel=1
+pkgrel=2
 pkgdesc='A fast, flexible, and extensible file explorer for Linux, macOS, and Windows'
 arch=('x86_64' 'aarch64')
 url='https://github.com/IrorI-D-Hexate/laplace'
@@ -40,7 +40,23 @@ build() {
   cd "${pkgname}-${pkgver}"
   export RUSTUP_TOOLCHAIN=stable
   export CARGO_TARGET_DIR="${PWD}/target"
+  # Isolate Tailwind CSS v4's parent-.gitignore scanner from the AUR repo's '*' .gitignore
+  local _created_git=0
+  if [[ ! -e .git ]]; then
+    mkdir .git
+    _created_git=1
+  fi
   pnpm --dir ui build
+  if (( _created_git )); then
+    rmdir .git
+  fi
+  # Guard against stripped Tailwind utility output
+  local _css_bytes
+  _css_bytes=$(cat ui/dist/assets/*.css | wc -c)
+  if (( _css_bytes < 20000 )) || ! grep -q '\.flex{' ui/dist/assets/*.css; then
+    echo "error: built CSS is missing Tailwind utilities (${_css_bytes} bytes)" >&2
+    exit 1
+  fi
   pnpm tauri build --no-bundle --config '{"build":{"beforeBuildCommand":""}}' -- --frozen
 }
 
