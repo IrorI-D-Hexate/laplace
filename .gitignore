@@ -29,3 +29,16 @@ src-tauri/gen/
 
 # personal
 /.specify
+
+# Local-only tooling & internal development plans
+/scripts/gen-icon.py
+/scripts/audit-hooks/
+/scripts/ci-local.custom.sh.example
+/PLAN*.md
+/docs/handoff.md
+/docs/audit/
+/.paseo/
+/paseo.json
+
+# Paseo 0-17 Audit runtime artifacts
+/audit-artifacts/

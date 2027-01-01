@@ -1,6 +1,6 @@
 # Maintainer: IrorI-D-Hexate <irori.d.hexate@mail.hexate-tl.com>
 pkgname=laplace
-pkgver=0.2.0
+pkgver=0.3.0
 pkgrel=1
 pkgdesc='A fast, flexible, and extensible file explorer for Linux, macOS, and Windows'
 arch=('x86_64' 'aarch64')

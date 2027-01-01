@@ -146,7 +146,10 @@ fn open_regular(path: &Path) -> Result<File> {
     Ok(file)
 }
 
-fn is_in_pseudo_fs(path: &Path) -> bool {
+/// True for paths under the Linux pseudo file systems (`/proc`, `/sys`),
+/// whose "regular" files may block or stream without end. Shared with
+/// `ops` so copies never read them.
+pub(crate) fn is_in_pseudo_fs(path: &Path) -> bool {
     let resolved = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     PSEUDO_FS_ROOTS
         .iter()

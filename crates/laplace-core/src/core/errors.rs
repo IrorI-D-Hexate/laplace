@@ -29,6 +29,14 @@ pub enum Error {
     Watch(String),
     #[error("trash error: {0}")]
     Trash(String),
+    #[error("already exists: {}", .0.display())]
+    AlreadyExists(PathBuf),
+    #[error("invalid name: {0}")]
+    InvalidName(String),
+    #[error("operation cancelled")]
+    Cancelled,
+    #[error("cannot undo: {0}")]
+    UndoUnavailable(String),
     #[error("not implemented: {0}")]
     NotImplemented(&'static str),
     #[error("io error: {0}")]
@@ -44,6 +52,7 @@ impl Error {
             io::ErrorKind::NotFound => Error::NotFound(path.to_path_buf()),
             io::ErrorKind::PermissionDenied => Error::PermissionDenied(path.to_path_buf()),
             io::ErrorKind::NotADirectory => Error::NotADirectory(path.to_path_buf()),
+            io::ErrorKind::AlreadyExists => Error::AlreadyExists(path.to_path_buf()),
             _ => Error::Io(err),
         }
     }
@@ -59,15 +68,23 @@ impl Error {
             Error::WatchLimit(_) => "watch_limit",
             Error::Watch(_) => "watch_error",
             Error::Trash(_) => "trash_error",
+            Error::AlreadyExists(_) => "already_exists",
+            Error::InvalidName(_) => "invalid_name",
+            Error::Cancelled => "cancelled",
+            Error::UndoUnavailable(_) => "undo_unavailable",
             Error::NotImplemented(_) => "not_implemented",
             Error::Io(_) => "io_error",
             Error::Other(_) => "other",
         }
     }
 
-    fn path(&self) -> Option<&Path> {
+    /// The path the error refers to, if any (serialized as `path`).
+    pub fn path(&self) -> Option<&Path> {
         match self {
-            Error::NotFound(p) | Error::PermissionDenied(p) | Error::NotADirectory(p) => Some(p),
+            Error::NotFound(p)
+            | Error::PermissionDenied(p)
+            | Error::NotADirectory(p)
+            | Error::AlreadyExists(p) => Some(p),
             _ => None,
         }
     }
@@ -94,6 +111,29 @@ mod tests {
         assert_eq!(e.code(), "permission_denied");
         let e = Error::io_at(p, io::Error::from(io::ErrorKind::NotFound));
         assert_eq!(e.code(), "not_found");
+        let e = Error::io_at(p, io::Error::from(io::ErrorKind::AlreadyExists));
+        assert_eq!(e.code(), "already_exists");
+        assert_eq!(e.path(), Some(p));
+    }
+
+    #[test]
+    fn v030_variants_have_stable_codes() {
+        let cases = [
+            (Error::AlreadyExists(PathBuf::from("/a")), "already_exists"),
+            (Error::InvalidName("bad".into()), "invalid_name"),
+            (Error::Cancelled, "cancelled"),
+            (Error::UndoUnavailable("nothing".into()), "undo_unavailable"),
+        ];
+        for (e, code) in cases {
+            assert_eq!(e.code(), code);
+            let v = serde_json::to_value(&e).unwrap();
+            assert_eq!(v["code"], code);
+            assert!(v["message"].is_string());
+        }
+        let v = serde_json::to_value(Error::AlreadyExists(PathBuf::from("/dup"))).unwrap();
+        assert_eq!(v["path"], "/dup");
+        let v = serde_json::to_value(Error::Cancelled).unwrap();
+        assert!(v["path"].is_null());
     }
 
     #[test]

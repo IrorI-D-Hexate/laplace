@@ -2,7 +2,7 @@
  * Typed wrappers around Laplace's Tauri commands (src-tauri/src/commands).
  * Types mirror the serde output of laplace-core.
  */
-import { convertFileSrc, invoke as tauriInvoke, isTauri } from "@tauri-apps/api/core";
+import { Channel, convertFileSrc, invoke as tauriInvoke, isTauri } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 // ---- Paths --------------------------------------------------------------
@@ -108,6 +108,64 @@ export interface TrashEntry {
   deletedAt: number | null;
 }
 
+// ---- File operations (laplace_core::services::fs::ops) -------------------
+
+export type TransferMode = "copy" | "move";
+
+/** `abort` fails with `already_exists` on any conflict, before writing. */
+export type ConflictPolicy = "abort" | "overwrite" | "skip" | "keep_both";
+
+export interface TransferProgress {
+  jobId: number;
+  currentName: string;
+  filesDone: number;
+  filesTotal: number;
+  bytesDone: number;
+  bytesTotal: number;
+  finished: boolean;
+}
+
+export type PlannedAction = "transfer" | "overwrite" | "skip_conflict" | "skip_same_location" | "skip_special";
+
+export interface PlannedItemReport {
+  src: PathRef;
+  /** Destination actually used (differs from the requested one with `keep_both`). */
+  dst: PathRef;
+  action: PlannedAction;
+  renamed: boolean;
+  files: number;
+  bytes: number;
+}
+
+export interface TransferPlanReport {
+  mode: TransferMode;
+  policy: ConflictPolicy;
+  items: PlannedItemReport[];
+  /** Requested destinations that already exist (or collide within the batch). */
+  conflicts: PathRef[];
+  filesTotal: number;
+  bytesTotal: number;
+}
+
+// ---- Journal (laplace_core::services::journal) ---------------------------
+
+export type ActorKind = "user" | "agent";
+
+export type ReversibleOpSummary =
+  | { kind: "created"; path: PathRef }
+  | { kind: "moved"; from: PathRef; to: PathRef }
+  | { kind: "trashed"; original: PathRef };
+
+export interface JournalEntrySummary {
+  id: number;
+  /** Milliseconds since the Unix epoch. */
+  timestampMs: number;
+  actor: ActorKind;
+  summary: string;
+  ops: ReversibleOpSummary[];
+  undone: boolean;
+}
+
 // ---- Errors -------------------------------------------------------------
 
 export type ErrorCode =
@@ -120,6 +178,10 @@ export type ErrorCode =
   | "watch_error"
   | "trash_error"
   | "not_implemented"
+  | "already_exists"
+  | "invalid_name"
+  | "cancelled"
+  | "undo_unavailable"
   | "io_error"
   | "other"
   | "ipc_unavailable";
@@ -177,7 +239,62 @@ export const api = {
   purgeTrash: (ids: PathRef[]) => invoke<void>("fs_purge_trash", { ids }),
 
   openDefault: (path: PathRef) => invoke<void>("fs_open_default", { path: pathRef(path) }),
+
+  // File operations. Child paths are always built in Rust from `parent` + `name`.
+  createDir: (parent: PathRef, name: string) =>
+    invoke<FileEntry>("fs_create_dir", { parent: pathRef(parent), name }),
+  createFile: (parent: PathRef, name: string) =>
+    invoke<FileEntry>("fs_create_file", { parent: pathRef(parent), name }),
+  rename: (target: PathRef, newName: string) =>
+    invoke<FileEntry>("fs_rename", { target: pathRef(target), newName }),
+
+  /** Side-effect-free dry run (conflict list, resolved destinations, totals). */
+  planTransfer: (sources: PathRef[], destDir: PathRef, mode: TransferMode, conflict: ConflictPolicy) =>
+    invoke<TransferPlanReport>("fs_plan_transfer", {
+      sources: sources.map(pathRef),
+      destDir: pathRef(destDir),
+      mode,
+      conflict,
+    }),
+
+  /**
+   * Copies / moves `sources` into `destDir`; resolves with the job id when the
+   * job is done. The first progress message (sent before any I/O) carries the
+   * `jobId`, so `cancelTransfer` can be called while this is still pending.
+   * The last message has `finished: true`.
+   */
+  transferItems: (
+    sources: PathRef[],
+    destDir: PathRef,
+    mode: TransferMode,
+    conflict: ConflictPolicy,
+    onProgress?: (p: TransferProgress) => void,
+  ): Promise<number> => {
+    if (!isTauri()) {
+      return Promise.reject(new LaplaceError("ipc_unavailable", "Not running inside the Laplace app (Tauri)."));
+    }
+    const channel = new Channel<TransferProgress>();
+    if (onProgress) channel.onmessage = onProgress;
+    return invoke<number>("fs_transfer_items", {
+      sources: sources.map(pathRef),
+      destDir: pathRef(destDir),
+      mode,
+      conflict,
+      onProgress: channel,
+    });
+  },
+  /** Idempotent: unknown or finished job ids are ignored. */
+  cancelTransfer: (jobId: number) => invoke<void>("fs_cancel_transfer", { jobId }),
+
+  undoLast: () => invoke<JournalEntrySummary>("fs_undo_last"),
+  undoEntry: (entryId: number) => invoke<JournalEntrySummary>("fs_undo_entry", { entryId }),
+  /** Newest first; `limit` is clamped to the journal capacity (200). */
+  listJournal: (limit = 50) => invoke<JournalEntrySummary[]>("fs_list_journal", { limit }),
 };
+
+/** True if `e` is a Laplace error with the given code. */
+export const isErrorCode = (e: unknown, code: ErrorCode): e is LaplaceError =>
+  e instanceof LaplaceError && e.code === code;
 
 // ---- Events -------------------------------------------------------------
 

@@ -3,20 +3,22 @@
 
   # Laplace
 
-  **A fast, flexible, and extensible file explorer for Linux, macOS, and Windows**
+  **A modern, fast, lightweight cross-platform file explorer for Linux, macOS, and Windows**
 
-  Built with Rust 🦀 and Tauri v2
+  Built with Rust and Tauri v2
 
   [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
   [![Rust](https://img.shields.io/badge/rust-stable-orange.svg)](https://www.rust-lang.org)
   [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey.svg)](#supported-platforms)
   [![Tauri](https://img.shields.io/badge/Tauri-v2-24c8db.svg)](https://v2.tauri.app)
 
-  <img src="assets/doc/screen-shot.jpeg" alt="Laplace Screenshot" width="800">
+  English · [日本語](docs/README.ja.md)
+
+  <img src="assets/doc/screenshot.png" alt="Laplace Screenshot" width="880">
 
   ---
 
-  A modern file explorer combining everyday usability with power-user functionality through a seamless, high-performance interface.
+  Everyday file management with low overhead, safe reversible operations, and a quiet, high-density interface designed around the **Precision Observatory** OKLCH token system.
 
 </div>
 
@@ -24,9 +26,9 @@
 
 | Platform | Status | Notes |
 | --- | --- | --- |
-| Linux (Wayland / X11) | Supported | Uses the system WebKitGTK 4.1 |
-| macOS | Supported | Overlay title bar with traffic lights |
-| Windows (10 / 11) | Supported | Uses WebView2 (NSIS `.exe` and `.msi` installers) |
+| Linux (Wayland / X11) | Supported | Native window chrome using system WebKitGTK 4.1 (`.deb`, `.rpm`, `.AppImage`, AUR `pacman`) |
+| macOS | Supported | `Overlay` titlebar with native traffic lights and top drag strip (`.app`, `.dmg`) |
+| Windows (10 / 11) | Supported | Native window chrome using WebView2 (NSIS `.exe` and `.msi` installers) |
 
 ## Installation
 
@@ -38,7 +40,7 @@ paru -S laplace
 yay -S laplace
 ```
 
-To build and install the AUR package directly from a local checkout:
+To build and install the `pacman` package directly from a local checkout:
 
 ```bash
 ./scripts/setup-cachyos.sh   # first time only
@@ -49,7 +51,7 @@ cargo tauri build -b pacman
 
 ### Windows / macOS / Debian / Ubuntu / Fedora
 
-Download the installer for your platform (`.exe` / `.msi` on Windows, `.dmg` on macOS, or `.deb` / `.rpm` / `.AppImage` on Linux) from [GitHub Releases](https://github.com/IrorI-D-Hexate/laplace/releases), or build it from source with `cargo tauri build` (see [Build and run](#build-and-run)).
+Download the installer for your platform (`.exe` / `.msi` on Windows, `.dmg` on macOS, or `.deb` / `.rpm` / `.AppImage` on Linux) from [GitHub Releases](https://github.com/IrorI-D-Hexate/laplace/releases), or build from source with `cargo tauri build` (see [Build and run](#build-and-run)).
 
 ### Set as default file manager (Linux, optional)
 
@@ -59,139 +61,122 @@ xdg-mime default laplace.desktop inode/directory
 
 ## Features
 
-- Three resizable panes: sidebar, file list, preview
-- Virtualized list and grid views that stay smooth with tens of thousands of files
-- Sortable, resizable columns; folders always first; stable order for `Makefile` / `makefile`
-- Sidebar with XDG user folders (localized names such as `~/ダウンロード` work), favorites, recent folders and mounted volumes
-- Safe previews for text and images; FIFOs, devices, `/proc` and `/sys` are never read
-- Folder filter with Unicode NFC normalization (NFD names created on macOS match)
-- Automatic refresh of the open folder (non-recursive inotify watch)
-- Trash: move to trash, then restore or delete permanently (FreeDesktop trash on Linux)
-- Non-UTF-8 file names on Linux are listed and opened correctly
-- Light and dark themes following the OS
+### Precision Observatory UI & 3-pane workspace
+- **3-layer OKLCH design system**: Strict separation of `Token`, `Primitive`, and `Feature` layers ([`DESIGN.md`](DESIGN.md)) with quiet chrome, 1px hairlines, copper-amber active indicators, and OS-following Light and Dark themes.
+- **Resizable 3-pane layout**: `Sidebar`, central `Listing`, and right `PreviewPane` inspector framed by a 48px `WorkspaceRail`, inset capsule `PathBar`, and 26px `TelemetryBar`.
+- **Virtualized List and Grid views**: Smooth scrolling across tens of thousands of entries with sortable, resizable columns, directories always listed first, `tabular-nums` alignment, and deterministic ordering for case pairs such as `Makefile` and `makefile`.
+- **Safe inspector previews**: Line-numbered monospace `CodeViewer` for text and source files, 16px checkerboard image preview with MIME and byte-size badges, and two-column `PropertyList` metadata.
+
+### Everyday file operations (`v0.3.0`)
+- **Create & inline rename**: Create folders (`Ctrl+Shift+N` / `⌘⇧N`) and files with collision-free initial names; inline rename (`F2`) with extension-aware stem selection (preserving full selection on leading-dot dotfiles like `.bashrc` and directories) and case-only rename support across Linux, macOS, and Windows.
+- **Clipboard & context menus**: Copy, Cut, and Paste (`Ctrl+C` / `Ctrl+X` / `Ctrl+V` or `⌘C` / `⌘X` / `⌘V`) with cut-row dimming (`opacity-50`) and automatic coexistence with native text selection copy in `PreviewPane`; right-click context menus on items and folder background (`Paste into folder`, `Copy path`, hidden-file toggle, reload).
+- **Pointer-event Drag & Drop**: Built on pointer events rather than HTML5 Drag and Drop for reliable Linux Wayland / WebKitGTK operation. Drag onto folder rows or tiles, `Sidebar` places/favorites/recents/devices, or `PathBar` breadcrumb segments — **Move** by default, hold `Ctrl` (Linux / Windows) or `⌥` (macOS) to **Copy** — plus external OS file drops (`DropOverlay`).
+- **Safe transfer engine & conflict resolution**: Interactive `Overwrite`, `Skip`, and `Keep both` automatic numbering (`notes (1).txt`, `.config (1).toml`). **`Overwrite` moves replaced items to the OS Trash first** so nothing is silently destroyed. Includes file-ID self-containment loop guards, symlink preservation without cycle expansion, cross-device 256 KB streaming fallback, and live progress with instant `Cancel` in `TelemetryBar`.
+- **Reversible operation journal & GUI Undo**: Toolbar `Undo` button and `Ctrl+Z` / `⌘Z` safely roll back create, rename, copy, move, trash-backed overwrite, and move-to-trash actions.
+
+### Places, Trash & filesystem safety
+- **Places & Trash**: Localized XDG user directories (such as `~/ダウンロード`), Favorites, Recent folders, Mounted Volumes, and an integrated Trash view with restore and modal-confirmed permanent delete (FreeDesktop Trash on Linux).
+- **Unicode-aware filtering & live watch**: In-folder filter (`Ctrl+F` / `⌘F`) normalized to Unicode NFC (matching macOS NFD filenames) and non-recursive directory watching that ignores access-only events.
+- **Special-node & path safety**: Never auto-reads `/proc`, `/sys`, `/dev`, FIFOs, device nodes, or sockets; round-trips arbitrary non-UTF-8 byte paths on Linux and Windows paths losslessly via `PathRef`.
 
 ### Keyboard shortcuts
 
 | Action | Linux / Windows | macOS |
 | --- | --- | --- |
-| Back / Forward | `Alt+Left` / `Alt+Right` | `⌘[` / `⌘]` |
+| Back / Forward | `Alt+Left` / `Alt+Right` | `⌘[` / `⌘]`, `⌘←` / `⌘→` |
 | Parent folder | `Alt+Up`, `Backspace` | `⌘↑` |
 | Open | `Enter` | `Enter`, `⌘↓` |
-| Show hidden files | `Ctrl+H` | `⌘⇧.` |
-| Filter this folder | `Ctrl+F` | `⌘F` |
-| Reload | `F5`, `Ctrl+R` | `⌘R` |
+| New folder | `Ctrl+Shift+N` | `⌘⇧N` |
+| Rename | `F2` | `F2` |
+| Copy / Cut / Paste | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | `⌘C` / `⌘X` / `⌘V` |
+| Undo | `Ctrl+Z` | `⌘Z` |
 | Move to Trash | `Delete` | `⌘⌫` |
 | Select all | `Ctrl+A` | `⌘A` |
+| Show hidden files | `Ctrl+H` | `⌘⇧.` |
+| Filter this folder | `Ctrl+F` | `⌘F` |
 | List / Grid view | `Ctrl+1` / `Ctrl+2` | `⌘1` / `⌘2` |
+| Reload | `F5`, `Ctrl+R` | `⌘R` |
+| Drag modifier to Copy | `Ctrl` + Drag | `⌥` + Drag |
+
+## Roadmap to `v1.0.0`
+
+| Milestone | Scope |
+| --- | --- |
+| `v0.2.9` (Shipped) | "Orbital Lens" icon & 3-layer OKLCH **Precision Observatory** UI architecture |
+| `v0.3.0` (Current) | Everyday file operations, conflict resolution, pointer Drag & Drop, context menus & reversible Undo journal |
+| `v0.4.0` | Top-right `AccountHub` & `Settings` workspace (`settings.json` atomic persistence, theme/density/keymap editor, workspace rail customization, OS Keychain via `keyring`, persistent `journal.jsonl`) |
+| `v0.5.0` | `Search` & AI Context (streaming filename & full-text regex search via pure-Rust `ripgrep` crates, token-budgeted smart directory tree & pure-Rust symbol outline extraction) |
+| `v0.6.0`–`v0.7.0` | `Git` integration (repository tracking, commit history lane graph & unified diff inspector, GUI Stage / Commit / Branch / Push / Pull) |
+| `v0.7.5`–`v0.7.6` | `AI Agent` MCP / CLI & Observatory GUI (`laplace-mcp` with canonicalized Allowed Roots RO/RW boundary enforcement, protected secret globs, `dry_run` batch operations, GUI approval queue for destructive/bulk actions, live activity feed & one-click journal Undo) |
+| `v0.8.0`–`v0.9.0` | `S3`-compatible cloud storage (AWS S3, Cloudflare R2, MinIO, and Wasabi profiles via OS Keychain, bucket browser & HTTP `Range` previews, streaming upload/download transfer queue & presigned URLs) |
+| `v1.0.0` | Cross-workspace shortcuts, large-repository/directory hardening & complete integrated release |
 
 ## Development
 
 ### Repository layout
 
 ```text
-crates/laplace-core/   UI-independent core (listing, preview, places, watcher, trash)
-src-tauri/             Tauri v2 host (package `laplace`: IPC commands, window config)
-ui/                    Frontend (package `laplace-ui`: React + TypeScript + Vite + Tailwind CSS)
+crates/laplace-core/   UI-independent Rust core (listing, preview, file ops, journal, places, watcher, trash)
+src-tauri/             Tauri v2 host (package `laplace`: IPC commands, transfer registry, window config)
+ui/                    Frontend (`laplace-ui`: React 19 + TypeScript + Vite + Tailwind CSS v4, 3-layer Token/Primitive/Feature architecture)
 ```
+
+See [`DESIGN.md`](DESIGN.md) for the 3-layer UI architecture and semantic token rules.
 
 ### Prerequisites
 
 - Rust (stable, pinned via `rust-toolchain.toml`)
 - Node.js and pnpm
-- Tauri CLI v2: `cargo install tauri-cli --version "^2"`, or use the copy in `ui/` through `pnpm tauri` after `pnpm --dir ui install`
+- Tauri CLI v2: `cargo install tauri-cli --version "^2"`, or run through `pnpm --dir ui tauri` after `pnpm --dir ui install`
 - Linux system libraries:
-  - Arch / CachyOS: `./scripts/setup-cachyos.sh` (installs the packages; check with `./scripts/check-env.sh`)
+  - Arch / CachyOS: `./scripts/setup-cachyos.sh` (check environment with `./scripts/check-env.sh`)
   - Debian / Ubuntu: `sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf`
 - macOS: Xcode Command Line Tools (`xcode-select --install`)
 - Windows: Microsoft C++ Build Tools (Desktop development with C++) and WebView2 (preinstalled on Windows 10/11)
 
 ### Build and run
 
-Run these from the repository root (or from `src-tauri/`):
+Run from the repository root:
 
 ```bash
-pnpm --dir ui install    # frontend dependencies
-cargo tauri dev          # run with hot reload
-cargo tauri build        # release bundles: .deb/.rpm/.AppImage (Linux), .app/.dmg (macOS), .exe/.msi (Windows)
+pnpm --dir ui install    # install frontend dependencies
+cargo tauri dev          # run in development mode with hot reload
+cargo tauri build        # build release bundles: .deb/.rpm/.AppImage (Linux), .app/.dmg (macOS), .exe/.msi (Windows)
 ```
 
-To open a specific folder: `laplace /path/to/folder`.
+To open a specific directory on launch: `laplace /path/to/folder`.
 
 ### Checks
 
+Build the frontend first (`src-tauri` embeds `ui/dist` at compile time):
+
 ```bash
+pnpm --dir ui build
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-pnpm typecheck
 ```
 
 ### Troubleshooting (Linux)
 
-- **White or black window on Wayland with NVIDIA**: Laplace sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` automatically when it detects this combination. Start with `--disable-gpu` or `LAPLACE_DISABLE_GPU=1` to apply all GPU workarounds, or set `LAPLACE_DISABLE_GPU=0` to turn the automatic setting off.
-- **"Automatic refresh is off"**: the inotify watch limit was reached. Raise it (for example `sudo sysctl fs.inotify.max_user_watches=524288`) or press `F5` to reload.
-- **Logs**: `RUST_LOG=laplace_lib=debug,laplace_core=debug laplace`
+- **White or black window on Wayland with NVIDIA**: Laplace sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` automatically when it detects this combination. Launch with `--disable-gpu` or `LAPLACE_DISABLE_GPU=1` to apply all GPU workarounds, or set `LAPLACE_DISABLE_GPU=0` to disable automatic detection.
+- **"Automatic refresh is off"**: The inotify watch limit was reached. Raise it (for example `sudo sysctl fs.inotify.max_user_watches=524288`) or press `F5` to reload manually.
+- **Debug logs**: `RUST_LOG=laplace_lib=debug,laplace_core=debug laplace`
 
 ### Publishing to AUR (Maintainers)
 
 AUR packaging files live in `packaging/aur/laplace/` (`PKGBUILD`, `.SRCINFO`, `.gitignore`).
 
-- **Automatic**: When a GitHub Release (`v*`) is published, `.github/workflows/aur.yml` updates `PKGBUILD` and `.SRCINFO` with the release tarball's SHA-256 and pushes to `ssh://aur@aur.archlinux.org/laplace.git` if the `AUR_SSH_PRIVATE_KEY` repository secret is configured (optional secrets: `AUR_USERNAME`, `AUR_EMAIL`).
-- **Manual**: After pushing a tag such as `v0.1.0`, run `./scripts/update-aur.sh 0.1.0 --push`.
-
-## Planned Features
-
-### Navigation & UI
-- Tabs and split view for parallel directories
-- Inline preview for images, PDFs, text, and Markdown
-- Command palette for quick action search (VS Code-style)
-- File icons and custom emoji labels
-
-### File Operations
-- In-place editing for `.txt` and `.md`
-- Bulk rename with regex and metadata rules
-- Advanced drag-and-drop (S3 upload, Git staging)
-- Clipboard history for multiple copied items
-
-### Search & Indexing
-- Fast full-text search with Tantivy + ripgrep (fuzzy supported)
-- Smart folders filtered by tags, type, or date
-- Search inside previews (PDF, Markdown, code)
-- File ranking by open frequency, recency, and relevance etc.
-
-### Terminal Integration
-- Built-in PTY linked to current directory
-- Drag-to-escape paste for file paths
-- Task runner for one-click command execution
-
-### Git Integration
-- Sidebar for status and branches
-- Diff preview and blame view
-- Merge-conflict resolution UI
-
-### S3-Compatible Storage
-- MinIO, Wasabi, and Cloudflare R2 support
-- Transfer queue and parallel uploads
-- Metadata editing and presigned URLs
-- Offline cache and sync recovery
-
-### Automation & Extensions
-- Plugin system for custom UI or features
-- Folder-watch actions (auto-tag, auto-transfer)
-- CLI / HTTP API for external control
-- Remote browsing via SSH
+- **Automatic**: Publishing a GitHub Release (`v*`) triggers `.github/workflows/aur.yml`, which computes the release tarball SHA-256, updates `PKGBUILD` and `.SRCINFO`, and pushes to `ssh://aur@aur.archlinux.org/laplace.git` when the `AUR_SSH_PRIVATE_KEY` repository secret is configured (optional secrets: `AUR_USERNAME`, `AUR_EMAIL`).
+- **Manual**: After pushing a release tag such as `v0.3.0`, run `./scripts/update-aur.sh 0.3.0 --push`.
 
 ## Contributing
 
-Contributions are welcome! Please feel free to submit a pull request.
+Contributions are welcome. Please run the checks under [Checks](#checks) and ensure UI changes follow [`DESIGN.md`](DESIGN.md) before opening a pull request.
 
-### Code Style
+## License & Links
 
-- Rust (stable; toolchain pinned via rust-toolchain.toml): Follow standard conventions
-
-
-## Links
-
+- **License**: [MIT](LICENSE)
 - **Repository**: https://github.com/IrorI-D-Hexate/laplace
 - **Issues**: https://github.com/IrorI-D-Hexate/laplace/issues
-- **Upstream**: Laplace is derived from [nohrs](https://github.com/noh-rs/nohrs) (MIT)
+- **Upstream**: Laplace is derived from [nohrs](https://github.com/noh-rs/nohrs) (MIT).

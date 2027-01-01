@@ -18,7 +18,13 @@ export type Command =
   | "selectAll"
   | "viewList"
   | "viewGrid"
-  | "open";
+  | "open"
+  | "rename"
+  | "newFolder"
+  | "undo"
+  | "copy"
+  | "cut"
+  | "paste";
 
 interface Binding {
   key: string;
@@ -39,6 +45,12 @@ const LINUX: Record<Command, Binding[]> = {
   viewList: [{ key: "1", mod: true }],
   viewGrid: [{ key: "2", mod: true }],
   open: [{ key: "Enter" }],
+  rename: [{ key: "F2" }],
+  newFolder: [{ key: "n", mod: true, shift: true }],
+  undo: [{ key: "z", mod: true }],
+  copy: [{ key: "c", mod: true }],
+  cut: [{ key: "x", mod: true }],
+  paste: [{ key: "v", mod: true }],
 };
 
 const MACOS: Record<Command, Binding[]> = {
@@ -53,6 +65,12 @@ const MACOS: Record<Command, Binding[]> = {
   viewList: [{ key: "1", mod: true }],
   viewGrid: [{ key: "2", mod: true }],
   open: [{ key: "Enter" }, { key: "ArrowDown", mod: true }],
+  rename: [{ key: "F2" }],
+  newFolder: [{ key: "n", mod: true, shift: true }],
+  undo: [{ key: "z", mod: true }],
+  copy: [{ key: "c", mod: true }],
+  cut: [{ key: "x", mod: true }],
+  paste: [{ key: "v", mod: true }],
 };
 
 const KEYMAP = platform === "macos" ? MACOS : LINUX;

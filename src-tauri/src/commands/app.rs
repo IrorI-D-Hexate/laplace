@@ -31,10 +31,11 @@ fn normalize_canonical(p: PathBuf) -> PathBuf {
         if let Some(unc) = s.strip_prefix(r"\\?\UNC\") {
             return PathBuf::from(format!(r"\\{unc}"));
         }
-        if let Some(rest) = s.strip_prefix(r"\\?\") {
-            if rest.as_bytes().get(1) == Some(&b':') {
-                return PathBuf::from(rest);
-            }
+        if let Some(rest) = s
+            .strip_prefix(r"\\?\")
+            .filter(|rest| rest.as_bytes().get(1) == Some(&b':'))
+        {
+            return PathBuf::from(rest);
         }
     }
     p

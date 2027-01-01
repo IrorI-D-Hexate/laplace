@@ -71,6 +71,36 @@ export function kindLabel(e: FileEntry): string {
   }
 }
 
+/**
+ * Selection for renaming `name`: the stem before the last "." for files
+ * (`report.final.pdf` → `report.final`), everything for folders and for
+ * names whose only dot is the leading one (`.bashrc`).
+ */
+export function stemRange(name: string, isDir: boolean): [number, number] {
+  const dot = name.lastIndexOf(".");
+  return !isDir && dot > 0 ? [0, dot] : [0, name.length];
+}
+
+/**
+ * First free name of the form `base`, `stem (1).ext`, `stem (2).ext`, … among
+ * `taken` (names in one folder). Only used for the default name in the
+ * "New folder / New file" dialog; the backend still rejects collisions.
+ */
+export function uniqueName(base: string, taken: Iterable<string>, isDir: boolean): string {
+  const names = new Set([...taken].map((n) => n.toLowerCase()));
+  if (!names.has(base.toLowerCase())) return base;
+  const [, dot] = stemRange(base, isDir);
+  const stem = base.slice(0, dot);
+  const ext = base.slice(dot);
+  for (let i = 1; ; i++) {
+    const candidate = `${stem} (${i})${ext}`;
+    if (!names.has(candidate.toLowerCase())) return candidate;
+  }
+}
+
+/** Last component of a path, for labels only (never to build paths). */
+export const displayName = (p: PathRef) => p.path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || p.path;
+
 /** `rwxr-xr-x` from Unix mode bits. */
 export function formatMode(mode: number | null): string | null {
   if (mode == null) return null;
