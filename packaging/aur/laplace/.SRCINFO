@@ -1,7 +1,7 @@
 pkgbase = laplace
 	pkgdesc = A fast, flexible, and extensible file explorer for Linux, macOS, and Windows
 	pkgver = 0.3.0
-	pkgrel = 1
+	pkgrel = 2
 	url = https://github.com/IrorI-D-Hexate/laplace
 	arch = x86_64
 	arch = aarch64
